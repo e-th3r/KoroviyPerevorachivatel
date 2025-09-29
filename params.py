@@ -106,3 +106,12 @@ class MinMaxHumanReadableParameter(HumanReadableParameter):
     def toQTreeWidgetItem(self):
         return QtWidgets.QTreeWidgetItem([self.name, str(self.value), self.measUnit, str(self.minValue), str(self.maxValue), str(self.isInRange)])
     
+    def toQTableRow(self):
+        return [QtWidgets.QTableWidgetItem(str(self.name)),
+                QtWidgets.QTableWidgetItem(str(self.value)),
+                QtWidgets.QTableWidgetItem(str(self.measUnit)),
+                QtWidgets.QTableWidgetItem(str(self.minValue)),
+                QtWidgets.QTableWidgetItem(str(self.maxValue)),
+                QtWidgets.QTableWidgetItem(str(self.isInRange))] 
+    
+    

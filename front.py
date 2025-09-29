@@ -41,7 +41,11 @@ boxOutput.addWidget(lbl4)
 
 #box.addWidget(btn)
 
-treeInput = QtWidgets.QTreeWidget()
+#treeInput = QtWidgets.QTreeWidget()
+
+table = QtWidgets.QTableWidget()
+
+
 
 def CreateFoodLayout():
     boxInputFood.addWidget(lbl2)
@@ -54,7 +58,7 @@ def CreateInfoLayout():
 
 def CreateOutputLayout():
     boxOutput.addWidget(lbl4)
-    boxOutput.addWidget(treeInput)
+    boxOutput.addWidget(table)
     boxOutput.addWidget(btn)
     
 
@@ -71,7 +75,7 @@ def CreateMainLayout():
     boxMainLayout.columnStretch(1)
     
 
-def DrawOutputParams(tree: QtWidgets.QTreeWidget, params: Main_Output_Params):
+def DrawOutputParamsTree(tree: QtWidgets.QTreeWidget, params: Main_Output_Params):
     tree.clear()
     tree.setColumnCount(6)
     tree.setHeaderLabels(["Кислота", "Значение", "Ед. измерения", "Допустимый минимум, %", "Допустимый максимум, %", "Находится в пределах нормы"])
@@ -83,10 +87,30 @@ def DrawOutputParams(tree: QtWidgets.QTreeWidget, params: Main_Output_Params):
 
     #tree.show()
 
+
+def DrawOutputParamsTable(table: QtWidgets.QTableWidget, params: Main_Output_Params):
+    table.clear()
+    table.setColumnCount(6)
+    table.setRowCount(len(params.returnArray()))
+
+    table.setHorizontalHeaderLabels(["Кислота", "Значение", "Ед. измерения", "Допустимый минимум, %", "Допустимый максимум, %", "Находится в пределах нормы"])
+
+    c = 0
+    for i in params.returnArrayHuman():
+        #table.insertTopLevelItem(c, i.toQTreeWidgetItem())
+        row = i.toQTableRow()
+
+        for j in range(len(row)):
+            table.setItem(c, j, row[j])
+
+        c += 1
+
+    #tree.show()
+
 def CalculateParameters():
     a = [random.random() * 100 for i in range(17)]
     output = Main_Output_Params(a)
-    DrawOutputParams(treeInput, output)
+    DrawOutputParamsTable(table, output)
 
 window.setLayout(boxMainLayout)
 
