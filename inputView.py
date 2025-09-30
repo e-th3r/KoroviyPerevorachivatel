@@ -21,9 +21,6 @@ class ParamsWidget(QtWidgets.QWidget):
 
 class InputView():
     def __init__(self):
-
-        self.currentTable=0
-
         self.inputBox = QtWidgets.QVBoxLayout()
         self.inputBox.setStretch(0, 1)
         self.inputBox.setStretch(1, 1)
@@ -40,8 +37,6 @@ class InputView():
         self.btnBoxFood.addWidget(self.btnAddFood)
         self.btnBoxFood.addWidget(self.btnClearFood)
 
-
-
         '''Управление параметрами'''
         self.btnBoxParams = QtWidgets.QHBoxLayout()
 
@@ -52,12 +47,7 @@ class InputView():
         self.btnClearParams.setText("Очистить параметры")
 
         self.btnBoxParams.addWidget(self.btnAddParams)
-        self.btnBoxParams.addWidget(self.btnClearParams)
-
-
-        '''Управление экраном'''
-        self.btnChangeScreen = QtWidgets.QPushButton()
-        self.btnChangeScreen.setText("Изменить вид таблицы")
+        self.btnBoxParams.addWidget(self.btnClearParams)        
 
         
 
@@ -111,29 +101,17 @@ class InputView():
 
         self.inputBox.addWidget(self.foodBoxWidget)
         self.inputBox.addWidget(self.paramsBoxWidget)
-        self.inputBox.addWidget(self.btnChangeScreen)
-        self.btnChangeScreen.clicked.connect(self.CycleTableView)
+        #self.btnChangeScreen.clicked.connect(self.CycleTableView)
 
-    def SwitchToTable1(self):
+    def ShowFood(self):
         self.foodBoxWidget.show()
-        self.paramsBoxWidget.hide()
 
-    def SwitchToTable2(self):
+    def HideFood(self):
         self.foodBoxWidget.hide()
+
+    def ShowParams(self):
         self.paramsBoxWidget.show()
 
-    def SwitchToAllTables(self):
-        self.foodBoxWidget.show()
-        self.paramsBoxWidget.show()
-
-    def CycleTableView(self):
-        if(self.currentTable == 0):
-            self.SwitchToAllTables()
-            self.currentTable = 1
-        elif(self.currentTable == 1):
-            self.SwitchToTable1()
-            self.currentTable = 2
-        else:
-            self.SwitchToTable2()
-            self.currentTable = 0
+    def HideParams(self):
+        self.paramsBoxWidget.hide()
     

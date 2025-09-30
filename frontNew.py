@@ -27,11 +27,13 @@ tableOutput.horizontalHeader().setStretchLastSection(True)
 main = QtWidgets.QVBoxLayout()
 screen1 = QtWidgets.QHBoxLayout()
 
-
-
-
 iv = inputView.InputView()
-up = panel.UIPanel()
+
+
+
+
+
+
 
 
 '''Пространства управления'''
@@ -40,14 +42,13 @@ controlBox = QtWidgets.QVBoxLayout()
 
 
 
+
+
+
+
+
+
 '''Управление приложением'''
-
-
-
-
-
-
-
 labelControl = QtWidgets.QLabel()
 labelControl.setText("Управление приложением")
 
@@ -72,7 +73,7 @@ controlBox.addLayout(controlButtonBox)
 
 '''Экран 1'''
 screen1.addLayout(iv.inputBox)
-iv.SwitchToAllTables()
+#iv.SwitchToAllTables()
 screen1.addLayout(outputBox)
 screen1.setStretch(0, 3)
 screen1.setStretch(1, 2)
@@ -101,9 +102,10 @@ outputBox.addWidget(btnPredict)
 
 '''Основа'''
 #main.addWidget(panel)
-main.addWidget(up.panel)
-main.addLayout(screen1)
+#main.addWidget(up.panel)
 main.addLayout(controlBox)
+main.addLayout(screen1)
+
 
 
 window.setLayout(main)
