@@ -16,62 +16,94 @@ window.setWindowTitle("Предикт молока")
 window.resize(640, 480)
 
 # Создание метки (надписи) с текстом "Hello World!"
-lbl = QtWidgets.QLabel("Данные о коровах")
-lbl2 = QtWidgets.QLabel("Плейсхолдер для ввода корма")
-lbl3 = QtWidgets.QLabel("Плейсхолдер для ввода параметров")
-lbl4 = QtWidgets.QLabel("Плейсхолдер для вывода значений")
-lbl4.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
+#lbl = QtWidgets.QLabel("Управление")
+#lbl2 = QtWidgets.QLabel("Плейсхолдер для ввода корма")
+#lbl3 = QtWidgets.QLabel("Плейсхолдер для ввода параметров")
+#lbl4 = QtWidgets.QLabel("Плейсхолдер для вывода значений")
+#lbl4.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
 
 # Создание кнопки с надписью "Close"
 btn = QtWidgets.QPushButton("Рассчитать параметры")
+
+btnAddFood = QtWidgets.QPushButton("Добавить корм")
+btnRemoveFood = QtWidgets.QPushButton("Удалить последний корм")
+btnClearFood = QtWidgets.QPushButton("Очистить весь корм")
 
 # Создание вертикального блока для размещения метки и кнопки
 # Вертикальный блок из себя представляет контейнер в который мы помещаем элементы
 
 '''Создание разделов'''
 boxInfo = QtWidgets.QVBoxLayout()
+boxInfoControl = QtWidgets.QGridLayout()
+
 boxInputFood = QtWidgets.QVBoxLayout()
 boxInputParameters = QtWidgets.QVBoxLayout()
 boxOutput = QtWidgets.QVBoxLayout()
 
 boxMainLayout = QtWidgets.QGridLayout()
-# Добавление метки и кнопки в вертикальный блок
-
-boxOutput.addWidget(lbl4)
+#boxOutput.addWidget(lbl4)
 
 #box.addWidget(btn)
 
 #treeInput = QtWidgets.QTreeWidget()
 
-table = QtWidgets.QTableWidget()
+tableOutput = QtWidgets.QTableWidget()
+tableInputFood = QtWidgets.QTableWidget()
+tableInputParams = QtWidgets.QTableWidget()
 
+
+panel = QtWidgets.QMenuBar()
 
 
 def CreateFoodLayout():
-    boxInputFood.addWidget(lbl2)
+#    boxInputFood.addWidget(lbl2)
+    boxInputFood.addWidget(tableInputFood)
+    boxInputFood.addWidget(btnAddFood)
+    boxInputFood.addWidget(btnRemoveFood)
+    boxInputFood.addWidget(btnClearFood)
+
+    tableInputFood.setColumnCount(2)
+    tableInputFood.horizontalHeader().setStretchLastSection(1)
+
+    def addRow():
+        tableInputFood.setRowCount(tableInputFood.rowCount() + 1)
+
+    def clear():
+        tableInputFood.clear()
+
+    def removeOne():
+        tableInputFood.removeRow(tableInputFood.rowCount() - 1)
+
+    btnAddFood.clicked.connect(addRow)
+    btnRemoveFood.clicked.connect(removeOne)
+    btnClearFood.clicked.connect(clear)
 
 def CreateStatusLayout():
-    boxInputParameters.addWidget(lbl3)
+  #  boxInputParameters.addWidget(lbl3)
+    boxInputParameters.addWidget(tableInputParams)
     
 def CreateInfoLayout():
-    boxInfo.addWidget(lbl)
+  #  boxInfo.addWidget(lbl)
+    boxInfo.addLayout(boxInfoControl)
 
 def CreateOutputLayout():
-    boxOutput.addWidget(lbl4)
-    boxOutput.addWidget(table)
+ #   boxOutput.addWidget(lbl4)
+    boxOutput.addWidget(tableOutput)
     boxOutput.addWidget(btn)
     
 
 def CreateMainLayout():
+    
     CreateFoodLayout()
     CreateInfoLayout()
     CreateOutputLayout()
-    CreateStatusLayout()
+    #CreateStatusLayout()
 
+    
     boxMainLayout.addLayout(boxInputFood, 0, 0)
-    boxMainLayout.addLayout(boxInputParameters, 0, 1)
-    boxMainLayout.addLayout(boxInfo, 1, 0)
-    boxMainLayout.addLayout(boxOutput, 1, 1)
+  #  boxMainLayout.addLayout(boxInputParameters, 0, 1)
+    boxMainLayout.addLayout(boxInfo, 1, 1)
+    boxMainLayout.addLayout(boxOutput, 0, 1)
     boxMainLayout.columnStretch(1)
     
 
@@ -104,13 +136,14 @@ def DrawOutputParamsTable(table: QtWidgets.QTableWidget, params: Main_Output_Par
             table.setItem(c, j, row[j])
 
         c += 1
-
     #tree.show()
+    table.resizeColumnsToContents()
+
 
 def CalculateParameters():
     a = [random.random() * 100 for i in range(17)]
     output = Main_Output_Params(a)
-    DrawOutputParamsTable(table, output)
+    DrawOutputParamsTable(tableOutput, output)
 
 window.setLayout(boxMainLayout)
 
