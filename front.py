@@ -68,32 +68,117 @@ class IndicatorsPanel(QtWidgets.QScrollArea):
 class SummaryPanel(QtWidgets.QGroupBox):
     def __init__(self, parent=None):
         super().__init__("Расчётные показатели", parent)
-        vbox = QtWidgets.QVBoxLayout(self)
+        root_layout = QtWidgets.QVBoxLayout(self)
         self.setStyleSheet("")
-        self.table = QtWidgets.QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels([
+        # Make the block a bit bigger by default
+        self.setMinimumHeight(360)
+
+        # Optional sections toggles
+        toggles_row = QtWidgets.QHBoxLayout()
+        self.chk_cncps = QtWidgets.QCheckBox("Показать \u00abСводка CNCPS\u00bb")
+        self.chk_econ = QtWidgets.QCheckBox("Показать \u00abЭкономический отчет\u00bb")
+        toggles_row.addWidget(self.chk_cncps)
+        toggles_row.addWidget(self.chk_econ)
+        toggles_row.addStretch(1)
+        root_layout.addLayout(toggles_row)
+
+        # Scrollable content area
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        root_layout.addWidget(scroll)
+
+        content = QtWidgets.QWidget()
+        scroll.setWidget(content)
+        content_layout = QtWidgets.QVBoxLayout(content)
+
+        # 1) Сводный анализ: Лактирующая корова (always visible)
+        self.gb_summary = QtWidgets.QGroupBox("Сводный анализ: Лактирующая корова")
+        gb1_layout = QtWidgets.QVBoxLayout(self.gb_summary)
+        self.table_summary = QtWidgets.QTableWidget(0, 5)
+        self.table_summary.setHorizontalHeaderLabels([
             "Нутриент",
             "Единица",
             "СВ",
             "Содержание",
             "Единица",
         ])
-        self.table.setStyleSheet("")
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        vbox.addWidget(self.table)
+        self.table_summary.horizontalHeader().setStretchLastSection(True)
+        self.table_summary.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        gb1_layout.addWidget(self.table_summary)
+        content_layout.addWidget(self.gb_summary)
+
+        # 2) Сводка CNCPS (optional)
+        self.gb_cncps = QtWidgets.QGroupBox("Сводка CNCPS")
+        gb2_layout = QtWidgets.QVBoxLayout(self.gb_cncps)
+        self.table_cncps = QtWidgets.QTableWidget(0, 4)
+        self.table_cncps.setHorizontalHeaderLabels([
+            "Показатель",
+            "Ед.",
+            "Значение",
+            "Комментарий",
+        ])
+        self.table_cncps.horizontalHeader().setStretchLastSection(True)
+        self.table_cncps.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        gb2_layout.addWidget(self.table_cncps)
+        content_layout.addWidget(self.gb_cncps)
+        self.gb_cncps.setVisible(False)
+
+        # 3) Экономический отчет (optional)
+        self.gb_econ = QtWidgets.QGroupBox("Экономический отчет")
+        gb3_layout = QtWidgets.QVBoxLayout(self.gb_econ)
+        self.table_econ = QtWidgets.QTableWidget(0, 4)
+        self.table_econ.setHorizontalHeaderLabels([
+            "Статья",
+            "Ед.",
+            "Значение",
+            "Примечание",
+        ])
+        self.table_econ.horizontalHeader().setStretchLastSection(True)
+        self.table_econ.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        gb3_layout.addWidget(self.table_econ)
+        content_layout.addWidget(self.gb_econ)
+        self.gb_econ.setVisible(False)
+
+        content_layout.addStretch(1)
+
+        # Wire toggles
+        self.chk_cncps.toggled.connect(self.gb_cncps.setVisible)
+        self.chk_econ.toggled.connect(self.gb_econ.setVisible)
 
     def populate_demo(self):
-        demo = [
+        # Summary
+        demo_summary = [
             ("СП", "%", "16.86", "42.21", "г"),
             ("НРП", "% СП", "35.96", "—", "—"),
             ("Сол. КП", "%", "7.31", "18.28", "г"),
             ("aNDFom", "%", "26.56", "66.53", "г"),
         ]
-        self.table.setRowCount(len(demo))
-        for r, row in enumerate(demo):
+        self.table_summary.setRowCount(len(demo_summary))
+        for r, row in enumerate(demo_summary):
             for c, val in enumerate(row):
-                self.table.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
+                self.table_summary.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
+
+        # CNCPS (only fill when visible or for demo)
+        demo_cncps = [
+            ("uNDF240", "% СВ", "8.2", "Цель 6-9"),
+            ("peNDF", "% СВ", "19.5", "В норме"),
+            ("RNB", "г/сут", "-12", "Лёгкий дефицит"),
+        ]
+        self.table_cncps.setRowCount(len(demo_cncps))
+        for r, row in enumerate(demo_cncps):
+            for c, val in enumerate(row):
+                self.table_cncps.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
+
+        # Economic report (demo)
+        demo_econ = [
+            ("Стоимость рациона", "руб/гол/сут", "335.4", ""),
+            ("Выручка от молока", "руб/гол/сут", "540.0", "Цена 36 руб/л"),
+            ("Валовая маржа", "руб/гол/сут", "204.6", ""),
+        ]
+        self.table_econ.setRowCount(len(demo_econ))
+        for r, row in enumerate(demo_econ):
+            for c, val in enumerate(row):
+                self.table_econ.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
 
 
 class EnvGroup(QtWidgets.QGroupBox):
@@ -145,6 +230,8 @@ class FeedsGroup(QtWidgets.QGroupBox):
             "Стоимость 1 т",
             "",
         ])
+        # Make action column fit its content
+        self.table.horizontalHeader().setSectionResizeMode(7, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         vbox.addWidget(self.table)
@@ -168,7 +255,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
         del_btn.setText("-")
         del_btn.setToolTip("Удалить строку")
         del_btn.setFixedSize(28, 24)
-        del_btn.clicked.connect(lambda checked=False, row=r: self._delete_row_by_button())
+        del_btn.clicked.connect(self._delete_row_by_button)
         self.table.setCellWidget(r, 7, del_btn)
 
     def _add_demo_rows(self):
@@ -207,7 +294,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
             btn.setText("-")
             btn.setToolTip("Удалить строку")
             btn.setFixedSize(28, 24)
-            btn.clicked.connect(lambda checked=False, row=r: self._delete_row_by_button())
+            btn.clicked.connect(self._delete_row_by_button)
             self.table.setCellWidget(r, 7, btn)
 
     def _delete_row_by_button(self):
@@ -316,7 +403,7 @@ class MainWindow(QtWidgets.QMainWindow):
         left_layout.addWidget(self.summary)
         # Stretch factors so both reach the bottom area elegantly
         left_layout.setStretch(0, 5)
-        left_layout.setStretch(1, 2)
+        left_layout.setStretch(1, 3)
 
         # Right side (indicators)
         right_panel = QtWidgets.QWidget()
@@ -328,10 +415,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Middle content: metrics table
         middle_row = QtWidgets.QHBoxLayout()
-        self.metrics_table = QtWidgets.QTableWidget(0, 3)
+        self.metrics_table = QtWidgets.QTableWidget(0, 4)
         self.metrics_table.setStyleSheet("QTableWidget { background-color: rgba(255,255,255,210); } QHeaderView::section { background-color: rgba(255,255,255,230); }")
-        self.metrics_table.setHorizontalHeaderLabels(["Названия ЖК", "ЦП", "ПЗ"])
+        self.metrics_table.setHorizontalHeaderLabels(["Названия ЖК", "ЦП", "ПЗ", ""])
         self.metrics_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        # Make the last column (info) fit its content
+        self.metrics_table.horizontalHeader().setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         # demo rows
         demo_rows = [
             ("Масляная", "16.0", "18.0"),
@@ -344,12 +433,13 @@ class MainWindow(QtWidgets.QMainWindow):
         info_icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MessageBoxInformation)
         for r, (name, cp, pz) in enumerate(demo_rows):
             self.metrics_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
-            item_cp = QtWidgets.QTableWidgetItem(cp)
-            item_cp.setIcon(info_icon)
-            self.metrics_table.setItem(r, 1, item_cp)
-            item_pz = QtWidgets.QTableWidgetItem(pz)
-            item_pz.setIcon(info_icon)
-            self.metrics_table.setItem(r, 2, item_pz)
+            self.metrics_table.setItem(r, 1, QtWidgets.QTableWidgetItem(cp))
+            self.metrics_table.setItem(r, 2, QtWidgets.QTableWidgetItem(pz))
+            info_item = QtWidgets.QTableWidgetItem("")
+            info_item.setIcon(info_icon)
+            # Keep the icon cell non-editable
+            info_item.setFlags(QtCore.Qt.ItemIsEnabled)
+            self.metrics_table.setItem(r, 3, info_item)
 
         middle_row.addWidget(self.metrics_table, stretch=1)
         right_layout.addLayout(middle_row)
