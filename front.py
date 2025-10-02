@@ -1,6 +1,7 @@
 from __future__ import annotations
 from PySide6 import QtWidgets  # Импорт QtWidgets
 from PySide6 import QtCore
+from PySide6 import QtGui
 import sys
 from params import *
 import random
@@ -334,6 +335,12 @@ class MainWindow(QtWidgets.QMainWindow):
         super().__init__()
         self.setWindowTitle("Предикт молока")
         self.resize(1280, 800)
+        
+        # Create menu bar
+        self._create_menu_bar()
+        
+        # Initialize theme
+        self.current_theme = "System"
 
         central = QtWidgets.QWidget()
         self.setCentralWidget(central)
@@ -416,7 +423,8 @@ class MainWindow(QtWidgets.QMainWindow):
         # Middle content: metrics table
         middle_row = QtWidgets.QHBoxLayout()
         self.metrics_table = QtWidgets.QTableWidget(0, 4)
-        self.metrics_table.setStyleSheet("QTableWidget { background-color: rgba(255,255,255,210); } QHeaderView::section { background-color: rgba(255,255,255,230); }")
+        # Remove hardcoded styling to allow theme inheritance
+        self.metrics_table.setStyleSheet("")
         self.metrics_table.setHorizontalHeaderLabels(["Названия ЖК", "ЦП", "ПЗ", ""])
         self.metrics_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         # Make the last column (info) fit its content
@@ -472,13 +480,305 @@ class MainWindow(QtWidgets.QMainWindow):
         main_layout.addWidget(self.output_table)
         self.calculate_btn.clicked.connect(self.calculate_parameters)
 
+    def _create_menu_bar(self):
+        """Create the menu bar with View menu for theme selection"""
+        menubar = self.menuBar()
+        
+        # View menu
+        view_menu = menubar.addMenu("View")
+        
+        # Theme submenu
+        theme_menu = view_menu.addMenu("Theme")
+        
+        # Theme actions
+        self.theme_group = QtGui.QActionGroup(self)
+        
+        system_action = QtGui.QAction("System", self)
+        system_action.setCheckable(True)
+        system_action.setChecked(True)
+        system_action.triggered.connect(lambda: self._apply_theme("System"))
+        self.theme_group.addAction(system_action)
+        theme_menu.addAction(system_action)
+        
+        light_action = QtGui.QAction("Light", self)
+        light_action.setCheckable(True)
+        light_action.triggered.connect(lambda: self._apply_theme("Light"))
+        self.theme_group.addAction(light_action)
+        theme_menu.addAction(light_action)
+        
+        dark_action = QtGui.QAction("Dark", self)
+        dark_action.setCheckable(True)
+        dark_action.triggered.connect(lambda: self._apply_theme("Dark"))
+        self.theme_group.addAction(dark_action)
+        theme_menu.addAction(dark_action)
+        
+        blue_action = QtGui.QAction("Blue", self)
+        blue_action.setCheckable(True)
+        blue_action.triggered.connect(lambda: self._apply_theme("Blue"))
+        self.theme_group.addAction(blue_action)
+        theme_menu.addAction(blue_action)
+
+    def _apply_theme(self, theme_name):
+        """Apply the selected theme to the application"""
+        self.current_theme = theme_name
+        
+        if theme_name == "System":
+            # Reset to system default
+            self.setStyleSheet("")
+        elif theme_name == "Light":
+            self._apply_light_theme()
+        elif theme_name == "Dark":
+            self._apply_dark_theme()
+        elif theme_name == "Blue":
+            self._apply_blue_theme()
+
+    def _apply_light_theme(self):
+        """Apply light theme styling"""
+        light_style = """
+        QMainWindow {
+            background-color: #ffffff;
+            color: #000000;
+        }
+        QWidget {
+            background-color: #ffffff;
+            color: #000000;
+        }
+        QGroupBox {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            left: 10px;
+            padding: 0 5px 0 5px;
+            color: #495057;
+            font-weight: bold;
+        }
+        QTableWidget {
+            background-color: #ffffff;
+            alternate-background-color: #f8f9fa;
+            gridline-color: #dee2e6;
+            selection-background-color: #007bff;
+        }
+        QHeaderView::section {
+            background-color: #e9ecef;
+            padding: 4px;
+            border: 1px solid #dee2e6;
+            font-weight: bold;
+        }
+        QPushButton {
+            background-color: #f8f9fa;
+            border: 1px solid #ced4da;
+            padding: 6px 12px;
+            border-radius: 4px;
+        }
+        QPushButton:hover {
+            background-color: #e9ecef;
+        }
+        QPushButton:pressed {
+            background-color: #dee2e6;
+        }
+        QComboBox {
+            background-color: #ffffff;
+            border: 1px solid #ced4da;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        QSpinBox, QDoubleSpinBox {
+            background-color: #ffffff;
+            border: 1px solid #ced4da;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        QScrollArea {
+            background-color: #ffffff;
+        }
+        """
+        self.setStyleSheet(light_style)
+
+    def _apply_dark_theme(self):
+        """Apply dark theme styling"""
+        dark_style = """
+        QMainWindow {
+            background-color: #2b2b2b;
+            color: #ffffff;
+        }
+        QWidget {
+            background-color: #2b2b2b;
+            color: #ffffff;
+        }
+        QGroupBox {
+            background-color: #3c3c3c;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            left: 10px;
+            padding: 0 5px 0 5px;
+            color: #ffffff;
+            font-weight: bold;
+        }
+        QTableWidget {
+            background-color: #3c3c3c;
+            alternate-background-color: #4a4a4a;
+            gridline-color: #555555;
+            selection-background-color: #0078d4;
+            color: #ffffff;
+        }
+        QHeaderView::section {
+            background-color: #4a4a4a;
+            padding: 4px;
+            border: 1px solid #555555;
+            font-weight: bold;
+            color: #ffffff;
+        }
+        QPushButton {
+            background-color: #4a4a4a;
+            border: 1px solid #666666;
+            padding: 6px 12px;
+            border-radius: 4px;
+            color: #ffffff;
+        }
+        QPushButton:hover {
+            background-color: #5a5a5a;
+        }
+        QPushButton:pressed {
+            background-color: #666666;
+        }
+        QComboBox {
+            background-color: #4a4a4a;
+            border: 1px solid #666666;
+            padding: 4px;
+            border-radius: 4px;
+            color: #ffffff;
+        }
+        QComboBox::drop-down {
+            border: none;
+        }
+        QComboBox::down-arrow {
+            image: none;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 4px solid #ffffff;
+        }
+        QSpinBox, QDoubleSpinBox {
+            background-color: #4a4a4a;
+            border: 1px solid #666666;
+            padding: 4px;
+            border-radius: 4px;
+            color: #ffffff;
+        }
+        QScrollArea {
+            background-color: #2b2b2b;
+        }
+        QLabel {
+            color: #ffffff;
+        }
+        QCheckBox {
+            color: #ffffff;
+        }
+        QMenuBar {
+            background-color: #3c3c3c;
+            color: #ffffff;
+        }
+        QMenuBar::item:selected {
+            background-color: #0078d4;
+        }
+        QMenu {
+            background-color: #3c3c3c;
+            color: #ffffff;
+            border: 1px solid #555555;
+        }
+        QMenu::item:selected {
+            background-color: #0078d4;
+        }
+        """
+        self.setStyleSheet(dark_style)
+
+    def _apply_blue_theme(self):
+        """Apply blue theme styling"""
+        blue_style = """
+        QMainWindow {
+            background-color: #f0f4f8;
+            color: #1a202c;
+        }
+        QWidget {
+            background-color: #f0f4f8;
+            color: #1a202c;
+        }
+        QGroupBox {
+            background-color: #ffffff;
+            border: 2px solid #3182ce;
+            border-radius: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            left: 10px;
+            padding: 0 5px 0 5px;
+            color: #3182ce;
+            font-weight: bold;
+        }
+        QTableWidget {
+            background-color: #ffffff;
+            alternate-background-color: #edf2f7;
+            gridline-color: #cbd5e0;
+            selection-background-color: #3182ce;
+        }
+        QHeaderView::section {
+            background-color: #bee3f8;
+            padding: 4px;
+            border: 1px solid #90cdf4;
+            font-weight: bold;
+            color: #1a365d;
+        }
+        QPushButton {
+            background-color: #ffffff;
+            border: 2px solid #3182ce;
+            padding: 6px 12px;
+            border-radius: 6px;
+            color: #3182ce;
+            font-weight: 600;
+        }
+        QPushButton:hover {
+            background-color: #3182ce;
+            color: #ffffff;
+        }
+        QPushButton:pressed {
+            background-color: #2c5282;
+        }
+        QComboBox {
+            background-color: #ffffff;
+            border: 2px solid #3182ce;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        QSpinBox, QDoubleSpinBox {
+            background-color: #ffffff;
+            border: 2px solid #3182ce;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        QScrollArea {
+            background-color: #f0f4f8;
+        }
+        """
+        self.setStyleSheet(blue_style)
+
     def calculate_parameters(self):
         numbers = [random.random() * 100 for _ in range(17)]
     #    output = Main_Output_Params(numbers)
-        self._draw_output_params_table(self.output_table, output)
+    #    self._draw_output_params_table(self.output_table, output)
         # Update placeholders for new sections
         self.summary.populate_demo()
-        self.final_label.setText("Прогноз: «демо» рассчитан")
+    #    self.final_label.setText("Прогноз: «демо» рассчитан")
 '''
     def _draw_output_params_table(self, table: QtWidgets.QTableWidget, params: Main_Output_Params):
         table.clear()
