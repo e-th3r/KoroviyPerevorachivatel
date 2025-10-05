@@ -43,6 +43,7 @@ class MainWindow(QtWidgets.QMainWindow):
             """
         )
         top_bar.addWidget(self.load_ration_btn)
+        self.load_ration_btn.clicked.connect(self._on_load_ration)
 
         # Emphasized caption: Current values
         self.current_values_btn = QtWidgets.QPushButton("Текущие значения")
@@ -162,6 +163,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
         self.calculate_btn.clicked.connect(self.calculate_parameters)
+
+    def _on_load_ration(self):
+        dlg = QtWidgets.QFileDialog(self, "Выберите файл Excel", "", "Excel Files (*.xlsx *.xls)")
+        dlg.setFileMode(QtWidgets.QFileDialog.ExistingFile)
+        if dlg.exec() == QtWidgets.QDialog.Accepted:
+            paths = dlg.selectedFiles()
+            if paths:
+                self.feeds.load_from_excel(paths[0])
 
     def _create_menu_bar(self):
         """Create the menu bar with View menu for theme selection"""
