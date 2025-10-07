@@ -8,8 +8,6 @@ import pandas as pd
 import numpy as np
 
 def processAcid(data, acidName: str):
-    acidName = 'Масляная'
-
     pf = PolynomialFeatures(degree=3)
     pfNew = pf.fit_transform(data)
 

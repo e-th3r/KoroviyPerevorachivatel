@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pickle
 
-Y = pd.read_excel('Сводная информация по ЖКС_с рационами.xlsx', '1')
+Y = pd.read_excel('//home//adeptofstroggus//Рабочий стол//KoroviyPerevorachivatel//Сводная информация по ЖКС_с рационами.xlsx', '1')
 X = pd.read_excel('parseMainRedacted.xlsx', 'Нутриенты')
 #X = pd.read_excel('parseMain.xlsx', 'Еда_СВКГ')
 
@@ -22,7 +22,7 @@ Z = Z.dropna()
 #Z = pd.concat(, join='outer', ignore_index=True, sort=True)
 #Z = Z.drop(columns='name')
 
-acidNames = ['Масляная', 'Капроновая', 'Каприловая', 'Каприновая', 'Деценовая', 'Лауриновая', 'Миристиновая', 'Миристолеиновая', 'Пальмитиновая', 'Пальмитолеиновая', 'Стеариновая', 'Стеариновая', 'Олеиновая', 'Линолевая', 'Линоленовая', 'Арахиновая']
+acidNames = ['Олеиновая', 'Линолевая', 'Линоленовая', 'Арахиновая']
 #acidName = 'Деценовая'
 
 #B = Z[acidName]
@@ -62,7 +62,7 @@ for acidName in acidNames:
             h = a
 
     with open('modelsNew2/' + acidName + '.model', 'wb') as f:
-        print(h**0.5)
+        print(acidName + ' - ' + str(h**0.5))
         pickle.dump(modelList[hIndex], f)
 
 
