@@ -96,49 +96,123 @@ class MainWindow(QtWidgets.QMainWindow):
         left_layout.setStretch(0, 5)
         left_layout.setStretch(1, 3)
 
-        # Right side (indicators)
+        # Right side as tabs
         right_panel = QtWidgets.QWidget()
         right_layout = QtWidgets.QVBoxLayout(right_panel)
-        # Header label for right column
         header_label = QtWidgets.QLabel("Прогнозные значения ЖК")
         header_label.setStyleSheet("font-size: 20px; font-weight: 700;")
         right_layout.addWidget(header_label)
 
-        # Middle content: metrics table
-        middle_row = QtWidgets.QHBoxLayout()
-        self.metrics_table = QtWidgets.QTableWidget(0, 4)
-        # Remove hardcoded styling to allow theme inheritance
+        self.right_tabs = QtWidgets.QTabWidget()
+        right_layout.addWidget(self.right_tabs, 1)
+
+        # Tab 1: ЖК таблица + детализация
+        tab_table = QtWidgets.QWidget()
+        tab_table_layout = QtWidgets.QVBoxLayout(tab_table)
+
+        # Таблица ЖК: 3 колонки — название, общий индикатор, кнопка инфо
+        self.metrics_table = QtWidgets.QTableWidget(0, 3)
         self.metrics_table.setStyleSheet("")
-        self.metrics_table.setHorizontalHeaderLabels(["Названия ЖК", "ЦП", "ПЗ", ""])
+        # Спрячем подписи для двух средних колонок
+        self.metrics_table.setHorizontalHeaderLabels(["Названия ЖК", "", ""]) 
         self.metrics_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        # Make the last column (info) fit its content
-        self.metrics_table.horizontalHeader().setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        # demo rows
-        demo_rows = [
-            ("Масляная", "16.0", "18.0"),
-            ("Капроновая", "1.2", "1.4"),
-            ("Каприловая", "0.8", "1.0"),
-            ("Каприновая", "2.1", "2.2"),
-            ("Лауриновая", "3.5", "3.6"),
+        self.metrics_table.horizontalHeader().setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+
+        # Расширенный список ЖК (плейсхолдеры целевых диапазонов и прогнозов — будут уточнены)
+        acids = [
+            ("Каприловая", "C8:0", 0.1, 1.0, 0.6),
+            ("Каприновая", "C10:0", 0.2, 1.5, 0.9),
+            ("Деценовая", "C10:1", 0.1, 1.2, 0.7),
+            ("Лауриновая", "C12:0", 0.2, 1.8, 1.1),
+            ("Миристиновая", "C14:0", 6.0, 12.0, 9.0),
+            ("Миристолеиновая", "C14:1", 0.5, 2.0, 1.1),
+            ("Пальмитиновая", "C16:0", 20.0, 35.0, 28.0),
+            ("Пальмитолеиновая", "C16:1", 1.0, 4.0, 2.5),
+            ("Стеариновая", "C18:0", 5.0, 15.0, 9.0),
+            ("Олеиновая", "C18:1", 15.0, 35.0, 24.0),
+            ("Линолевая", "C18:2", 0.5, 3.0, 1.8),
+            ("Линоленовая", "C18:3", 0.2, 1.5, 0.7),
+            ("Арахиновая", "C20:0", 0.1, 1.0, 0.4),
+            ("Бегеновая", "C22:0", 0.1, 0.8, 0.3),
         ]
-        self.metrics_table.setRowCount(len(demo_rows))
+        # Сохраняем, чтобы открыть детали по кнопке i
+        self.acids_rows = acids
+        self.metrics_table.setRowCount(len(acids))
         info_icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MessageBoxInformation)
-        for r, (name, cp, pz) in enumerate(demo_rows):
-            self.metrics_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
-            self.metrics_table.setItem(r, 1, QtWidgets.QTableWidgetItem(cp))
-            self.metrics_table.setItem(r, 2, QtWidgets.QTableWidgetItem(pz))
-            info_item = QtWidgets.QTableWidgetItem("")
-            info_item.setIcon(info_icon)
-            # Keep the icon cell non-editable
-            info_item.setFlags(QtCore.Qt.ItemIsEnabled)
-            self.metrics_table.setItem(r, 3, info_item)
+        for r, (rus_name, code, target_low, target_high, predicted) in enumerate(acids):
+            self.metrics_table.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{code} ({rus_name})"))
+            # Индикатор-бар с двумя целевыми метками
+            # Динамический масштаб: базируется на целевых и прогнозе, чтобы мелкие значения были читаемы
+            band = max(0.1, (target_high - target_low))
+            dynamic_max = max(target_high + 2 * band, predicted * 1.3, target_high * 1.5)
+            self.metrics_table.setCellWidget(
+                r,
+                1,
+                self._make_range_bar_cell(
+                    predicted_value=predicted,
+                    target_low=target_low,
+                    target_high=target_high,
+                    max_value=dynamic_max,
+                ),
+            )
+            btn = QtWidgets.QToolButton()
+            btn.setIcon(info_icon)
+            btn.setToolTip("Детализация по кислоте")
+            btn.clicked.connect(lambda _=None, row=r: self._show_acid_details(row))
+            self.metrics_table.setCellWidget(r, 2, btn)
 
-        middle_row.addWidget(self.metrics_table, stretch=1)
-        right_layout.addLayout(middle_row)
+        tab_table_layout.addWidget(self.metrics_table)
 
-        # Remove final forecast box as requested
-        right_layout.setStretch(0, 0)
-        right_layout.setStretch(1, 1)
+        # Убрали встроенный блок детализации — детали открываются отдельным диалогом по кнопке i
+
+        self.right_tabs.addTab(tab_table, "ЖК")
+
+        # Tab 2: Консенсус-прогноз (цветовая матрица влияния)
+        tab_consensus = QtWidgets.QWidget()
+        cons_layout = QtWidgets.QVBoxLayout(tab_consensus)
+        cons_layout.addWidget(QtWidgets.QLabel("Влияние на кислоты"))
+        grid = QtWidgets.QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(8)
+        cons_layout.addLayout(grid, 1)
+        headers = ["", "C16:0", "C18:0", "C18:1"]
+        for c, h in enumerate(headers):
+            lbl = QtWidgets.QLabel(h)
+            font = lbl.font(); font.setBold(True); lbl.setFont(font)
+            if c == 0:
+                lbl.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+            else:
+                lbl.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+            grid.addWidget(lbl, 0, c)
+        rows = [
+            ("Кукуруза", ["negative", "neutral", "positive"]),
+            ("Люцерна", ["positive", "positive", "neutral"]),
+            ("Жир", ["negative", "neutral", "positive"]),
+        ]
+        for r, (name, effects) in enumerate(rows, start=1):
+            row_label = QtWidgets.QLabel(name)
+            row_label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+            grid.addWidget(row_label, r, 0)
+            for c, eff in enumerate(effects, start=1):
+                dot_w = self._make_effect_widget(eff)
+                grid.addWidget(dot_w, r, c)
+                grid.setAlignment(dot_w, QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+        # Равномерные пропорции колонок и минимальные ширины для стабильности верстки
+        for c in range(len(headers)):
+            grid.setColumnStretch(c, 1 if c > 0 else 2)
+        for c in range(1, len(headers)):
+            grid.setColumnMinimumWidth(c, 64)
+        grid.setColumnMinimumWidth(0, 140)
+        # Легенда
+        legend = QtWidgets.QHBoxLayout()
+        legend.addWidget(self._make_legend_item("Положительное", "positive"))
+        legend.addWidget(self._make_legend_item("Нейтральное", "neutral"))
+        legend.addWidget(self._make_legend_item("Отрицательное", "negative"))
+        legend.addStretch(1)
+        cons_layout.addLayout(legend)
+
+        self.right_tabs.addTab(tab_consensus, "Консенсус-прогноз")
 
         splitter.addWidget(left_panel)
         splitter.addWidget(right_panel)
@@ -219,6 +293,323 @@ class MainWindow(QtWidgets.QMainWindow):
         numbers = [random.random() * 100 for _ in range(17)]
         # Update placeholders for new sections
         self.summary.populate_demo()
+        # Переключаем на вкладку «Консенсус-прогноз»
+        if hasattr(self, 'right_tabs'):
+            idx = self.right_tabs.indexOf(self.right_tabs.findChild(QtWidgets.QWidget, None))
+            self.right_tabs.setCurrentIndex(1)
+
+    def _colored_dot(self, color_name: str) -> QtWidgets.QLabel:
+        lbl = QtWidgets.QLabel()
+        lbl.setFixedSize(14, 14)
+        lbl.setStyleSheet(
+            f"QLabel {{ background-color: {color_name}; border-radius: 7px; }}"
+        )
+        return lbl
+
+    def _status_to_color(self, status: str) -> str:
+        if status == "positive":
+            return "#2e7d32"  # green
+        if status == "negative":
+            return "#c62828"  # red
+        return "#f9a825"      # amber
+
+    def _make_value_cell(self, value: float | int | str, status: str = "neutral") -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(w)
+        lay.setContentsMargins(6, 0, 6, 0)
+        color = self._status_to_color(status)
+        lay.addWidget(self._colored_dot(color))
+        val_lbl = QtWidgets.QLabel(str(value))
+        val_lbl.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+        lay.addWidget(val_lbl, 1)
+        return w
+
+    def _make_gauge_cell(self, value: float | int, status: str = "neutral", max_value: float = 30.0) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(w)
+        lay.setContentsMargins(6, 4, 6, 4)
+        color = self._status_to_color(status)
+        bar = QtWidgets.QProgressBar()
+        bar.setTextVisible(True)
+        try:
+            numeric_value = float(value)
+        except Exception:
+            numeric_value = 0.0
+        clamped = max(0.0, min(numeric_value, max_value))
+        bar.setMinimum(0)
+        bar.setMaximum(int(max_value * 10))
+        bar.setValue(int(clamped * 10))
+        bar.setFormat(f"{numeric_value:.1f}")
+        bar.setFixedHeight(18)
+        bar.setStyleSheet(
+            f"""
+            QProgressBar {{ border: 1px solid #cccccc; border-radius: 9px; background: #f0f0f0; padding: 0 4px; text-align: center; }}
+            QProgressBar::chunk {{ background-color: {color}; border-radius: 9px; }}
+            """
+        )
+        lay.addWidget(bar)
+        return w
+
+    def _make_unified_gauge_cell(self, *, current_value: float | int, predicted_value: float | int, predicted_status: str, max_value: float = 30.0) -> QtWidgets.QWidget:
+        class UnifiedGauge(QtWidgets.QWidget):
+            def __init__(self, cur: float, pred: float, status_color: str, max_v: float, parent: QtWidgets.QWidget | None = None):
+                super().__init__(parent)
+                self.current = float(cur)
+                self.predicted = float(pred)
+                self.max_value = float(max_v)
+                self.status_color = status_color
+                self.setMinimumHeight(22)
+                self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+
+            def paintEvent(self, e: QtGui.QPaintEvent) -> None:
+                painter = QtGui.QPainter(self)
+                painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                rect = self.rect().adjusted(6, 4, -6, -4)
+
+                # Фон трека
+                track_brush = QtGui.QBrush(QtGui.QColor("#f0f0f0"))
+                pen = QtGui.QPen(QtGui.QColor("#cccccc"))
+                pen.setWidth(1)
+                painter.setPen(pen)
+                painter.setBrush(track_brush)
+                radius = rect.height() / 2
+                painter.drawRoundedRect(rect, radius, radius)
+
+                # Нормализация значений
+                maxv = self.max_value if self.max_value > 0 else 1.0
+                pred_w = rect.width() * max(0.0, min(self.predicted, maxv)) / maxv
+
+                # Заполнение до ПЗ цветом по статусу
+                painter.setPen(QtCore.Qt.PenStyle.NoPen)
+                painter.setBrush(QtGui.QColor(self.status_color))
+                fill_rect = QtCore.QRectF(rect.left(), rect.top(), pred_w, rect.height())
+                painter.drawRoundedRect(fill_rect, radius, radius)
+
+                # Подпись ПЗ у правого края бара
+                painter.setPen(QtGui.QColor("#222"))
+                text_pz = f"ПЗ: {self.predicted:.1f}"
+                text_rect = QtCore.QRectF(rect.left() + 4, rect.top(), rect.width() - 8, rect.height())
+                painter.drawText(text_rect, int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), text_pz)
+
+                painter.end()
+
+        color = self._status_to_color(predicted_status)
+        gauge = UnifiedGauge(current_value, predicted_value, color, max_value)
+        container = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(container)
+        h.setContentsMargins(6, 4, 6, 4)
+        h.setSpacing(8)
+        h.addWidget(gauge)
+        cp_label = QtWidgets.QLabel(f"ЦП: {float(current_value):.1f}")
+        cp_label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+        h.addWidget(cp_label)
+        return container
+
+    def _show_acid_details(self, row: int):
+        if not hasattr(self, "acids_rows"):
+            return
+        if row < 0 or row >= len(self.acids_rows):
+            return
+        rus_name, code, target_low, target_high, predicted = self.acids_rows[row]
+        dlg = AcidDetailDialog(code=code, rus_name=rus_name, target_low=target_low, target_high=target_high, predicted=predicted, parent=self)
+        dlg.exec()
+
+    def _make_effect_dot(self, effect: str) -> QtWidgets.QLabel:
+        return self._colored_dot(self._status_to_color(effect))
+
+    def _make_legend_item(self, text: str, status: str) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(self._colored_dot(self._status_to_color(status)))
+        h.addWidget(QtWidgets.QLabel(text))
+        return w
+
+    def _make_effect_widget(self, effect: str) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        l = QtWidgets.QHBoxLayout(w)
+        l.setContentsMargins(0, 0, 0, 0)
+        l.setSpacing(0)
+        dot = self._make_effect_dot(effect)
+        dot.setFixedSize(14, 14)
+        l.addStretch(1)
+        l.addWidget(dot)
+        l.addStretch(1)
+        return w
+
+    def _make_range_bar_cell(self, *, predicted_value: float | int, target_low: float, target_high: float, max_value: float = 100.0) -> QtWidgets.QWidget:
+        class RangeBar(QtWidgets.QWidget):
+            def __init__(self, pred: float, low: float, high: float, max_v: float, parent: QtWidgets.QWidget | None = None):
+                super().__init__(parent)
+                self.predicted = float(pred)
+                self.low = float(low)
+                self.high = float(high)
+                self.max_value = float(max_v)
+                self.setMinimumHeight(24)
+                self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+
+            def _score_color(self, x: float) -> QtGui.QColor:
+                # Зеленый в диапазоне, иначе плавный переход к красному
+                if self.low <= x <= self.high:
+                    return QtGui.QColor("#2e7d32")
+                # расстояние до ближайшей границы
+                dist = self.low - x if x < self.low else x - self.high
+                # нормируем по ширине диапазона (чем дальше, тем краснее)
+                width = max(1e-6, self.high - self.low)
+                t = min(1.0, dist / (0.75 * width))
+                # интерполяция между янтарным и красным
+                amber = QtGui.QColor("#f9a825")
+                red = QtGui.QColor("#c62828")
+                r = int(amber.red() + t * (red.red() - amber.red()))
+                g = int(amber.green() + t * (red.green() - amber.green()))
+                b = int(amber.blue() + t * (red.blue() - amber.blue()))
+                return QtGui.QColor(r, g, b)
+
+            def paintEvent(self, e: QtGui.QPaintEvent) -> None:
+                painter = QtGui.QPainter(self)
+                painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                rect = self.rect().adjusted(6, 4, -6, -4)
+
+                # Трек
+                painter.setPen(QtGui.QPen(QtGui.QColor("#cccccc"), 1))
+                painter.setBrush(QtGui.QBrush(QtGui.QColor("#f5f5f5")))
+                radius = rect.height() / 2
+                painter.drawRoundedRect(rect, radius, radius)
+
+                # Координаты
+                maxv = self.max_value if self.max_value > 0 else 1.0
+                def x_for(val: float) -> float:
+                    v = max(0.0, min(val, maxv))
+                    return rect.left() + rect.width() * v / maxv
+
+                x_low = x_for(self.low)
+                x_high = x_for(self.high)
+                x_pred = x_for(self.predicted)
+
+                # Заполнение до ПЗ цветом по отклонению
+                fill_color = self._score_color(self.predicted)
+                painter.setPen(QtCore.Qt.PenStyle.NoPen)
+                painter.setBrush(fill_color)
+                fill_rect = QtCore.QRectF(rect.left(), rect.top(), max(2.0, x_pred - rect.left()), rect.height())
+                painter.drawRoundedRect(fill_rect, radius, radius)
+
+                # Целевые метки (две вертикальные черточки)
+                target_pen = QtGui.QPen(QtGui.QColor("#424242"))
+                target_pen.setWidth(2)
+                painter.setPen(target_pen)
+                painter.drawLine(int(x_low), int(rect.top()), int(x_low), int(rect.bottom()))
+                painter.drawLine(int(x_high), int(rect.top()), int(x_high), int(rect.bottom()))
+
+                # Текст ПЗ у правого края бара
+                painter.setPen(QtGui.QColor("#222"))
+                painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.1f}")
+
+                painter.end()
+
+        bar = RangeBar(predicted_value, target_low, target_high, max_value)
+        container = QtWidgets.QWidget()
+        layout = QtWidgets.QHBoxLayout(container)
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.addWidget(bar)
+        return container
+
+    def _collect_feeds_rows(self):
+        rows = []
+        table = self.feeds.table
+        total_rows = table.rowCount()
+        data_rows = max(0, total_rows - 1)  # exclude adder row
+        for r in range(data_rows):
+            row_values = []
+            for c in range(7):
+                item = table.item(r, c)
+                row_values.append(item.text() if item else "")
+            rows.append(row_values)
+        return rows
+
+    def _collect_summary_rows(self):
+        rows = []
+        t = self.summary.table_summary
+        for r in range(t.rowCount()):
+            row_values = []
+            for c in range(t.columnCount()):
+                item = t.item(r, c)
+                row_values.append(item.text() if item else "")
+            rows.append(row_values)
+        return rows
+
+class ConsensusDialog(QtWidgets.QDialog):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Консенсус-прогноз")
+        self.resize(900, 600)
+
+        root = QtWidgets.QVBoxLayout(self)
+
+        # Хлебные крошки
+        breadcrumbs = QtWidgets.QLabel("Главная / Анализ рациона")
+        breadcrumbs.setStyleSheet("font-weight: 700; color: #666;")
+        root.addWidget(breadcrumbs)
+
+        # Заголовок и вводный текст
+        title = QtWidgets.QLabel("Анализ жирнокислотного состава молока")
+        title.setStyleSheet("font-size: 18px; font-weight: 800;")
+        root.addWidget(title)
+
+        subtitle = QtWidgets.QLabel(
+            "На основе загруженного рациона прогнозируется следующий состав…"
+        )
+        subtitle.setWordWrap(True)
+        root.addWidget(subtitle)
+
+        # Два блока: диаграмма и детализация
+        blocks = QtWidgets.QHBoxLayout()
+        root.addLayout(blocks, stretch=1)
+
+        # Блок 1 — диаграмма (упрощённая разметка с индикаторами)
+        gb_chart = QtWidgets.QGroupBox("Диаграмма")
+        chart_l = QtWidgets.QFormLayout(gb_chart)
+        for name, val in [("C16:0", 65), ("C18:0", 30), ("C18:1", 45)]:
+            bar = QtWidgets.QProgressBar()
+            bar.setRange(0, 100)
+            bar.setValue(val)
+            bar.setFormat("%p%")
+            chart_l.addRow(QtWidgets.QLabel(name + ":"), bar)
+        blocks.addWidget(gb_chart, 1)
+
+        # Блок 2 — детализация и рекомендации
+        gb_details = QtWidgets.QGroupBox("Детализация и рекомендации")
+        det_v = QtWidgets.QVBoxLayout(gb_details)
+        summary = QtWidgets.QLabel(
+            "3 из 5 ключевых кислот не в целевом диапазоне"
+        )
+        summary.setStyleSheet("font-weight: 600;")
+        det_v.addWidget(summary)
+
+        warn = QtWidgets.QLabel("Требует корректировки: C16:0")
+        warn.setStyleSheet("color: #b71c1c; font-weight: 700;")
+        det_v.addWidget(warn)
+
+        rec = QtWidgets.QLabel("Рекомендации: 1) … 2) … 3) …")
+        rec.setWordWrap(True)
+        det_v.addWidget(rec)
+
+        adjust_btn = QtWidgets.QPushButton("Скорректировать эти параметры")
+        adjust_btn.setStyleSheet(
+            "QPushButton { background:#1976d2; color:white; padding:8px 14px; border:0; border-radius:6px; font-weight:700; }"
+        )
+        det_v.addWidget(adjust_btn, alignment=QtCore.Qt.AlignLeft)
+
+        det_v.addStretch(1)
+        blocks.addWidget(gb_details, 1)
+
+        # Нижние кнопки
+        footer = QtWidgets.QHBoxLayout()
+        root.addLayout(footer)
+        print_btn = QtWidgets.QPushButton("Распечатать отчет")
+        new_btn = QtWidgets.QPushButton("Новый анализ")
+        footer.addStretch(1)
+        footer.addWidget(print_btn)
+        footer.addWidget(new_btn)
 
 
 def main():
@@ -230,3 +621,37 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+class AcidDetailDialog(QtWidgets.QDialog):
+    def __init__(self, *, code: str, rus_name: str, target_low: float, target_high: float, predicted: float, parent: QtWidgets.QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle(f"{code} — детали")
+        self.resize(520, 300)
+
+        v = QtWidgets.QVBoxLayout(self)
+
+        title = QtWidgets.QLabel(f"{code} ({rus_name})")
+        title.setStyleSheet("font-size: 18px; font-weight: 800;")
+        v.addWidget(title)
+
+        grid = QtWidgets.QFormLayout()
+        v.addLayout(grid)
+        grid.addRow("Целевой минимум:", QtWidgets.QLabel(f"{target_low:.2f}"))
+        grid.addRow("Целевой максимум:", QtWidgets.QLabel(f"{target_high:.2f}"))
+        grid.addRow("Прогноз:", QtWidgets.QLabel(f"{predicted:.2f}"))
+
+        # Мини-бар в диалоге
+        mini = self._make_range_bar_preview(predicted, target_low, target_high)
+        v.addWidget(mini)
+
+        btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok)
+        btns.accepted.connect(self.accept)
+        v.addWidget(btns)
+
+    def _make_range_bar_preview(self, predicted: float, low: float, high: float) -> QtWidgets.QWidget:
+        container = QtWidgets.QWidget()
+        l = QtWidgets.QVBoxLayout(container)
+        l.setContentsMargins(0, 0, 0, 0)
+        l.addWidget(MainWindow._make_range_bar_cell(self=MainWindow, predicted_value=predicted, target_low=low, target_high=high, max_value=max(high * 1.6, predicted * 1.3)))
+        return container
