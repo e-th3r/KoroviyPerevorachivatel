@@ -9,6 +9,12 @@ import sys
 import random
 
 from params import *
+import numpy as np  # for feature vector
+import pandas as pd  # for ml input
+try:
+    import ml3  # model inference
+except Exception:
+    ml3 = None
 try:
     # ожидаем модуль с функцией парсинга excel -> список строк кормов
     # допустимые имена: parse_feeds(file_path) или parse(file_path)
@@ -384,9 +390,97 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _on_calculate_clicked(self) -> None:
         # Пересчет и восстановление цветов
-        self.calculate_parameters()
+        try:
+            self._predict_and_update_metrics()
+        except Exception:
+            # fallback к демо-поведенческому методу
+            self.calculate_parameters()
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
+
+    def _predict_and_update_metrics(self) -> None:
+        """Запуск ML-предсказаний и обновление таблицы ЖК."""
+        if ml3 is None:
+            raise RuntimeError("Модуль ml3 не найден")
+        # Сформировать признаки из таблицы кормов
+        X = self._build_features_from_feeds()
+        # Если нет данных — используем демо
+        if X is None:
+            raise RuntimeError("Нет данных для предсказания")
+        # Для каждой кислоты вызываем модель и обновляем строку
+        errors: list[str] = []
+        for r, (rus_name, code, target_low, target_high, _predicted_old) in enumerate(self.acids_rows):
+            try:
+                # Имена файлов моделей соответствуют русскому названию кислоты
+                model_key = str(rus_name)
+                y = ml3.processAcid(X, model_key)
+                # processAcid возвращает массив предсказаний; берем первый
+                pred_val = float(np.asarray(y).ravel()[0])
+            except Exception as ex:
+                pred_val = _predicted_old
+                errors.append(f"{rus_name}: {ex}")
+            # Обновляем данные и ячейку с баром
+            self.acids_rows[r] = (rus_name, code, target_low, target_high, pred_val)
+            band = max(0.1, (target_high - target_low))
+            dynamic_max = max(target_high + 2 * band, pred_val * 1.3, target_high * 1.5)
+            self.metrics_table.setCellWidget(
+                r,
+                1,
+                self._make_range_bar_cell(
+                    predicted_value=pred_val,
+                    target_low=target_low,
+                    target_high=target_high,
+                    max_value=dynamic_max,
+                ),
+            )
+        if errors:
+            try:
+                QtWidgets.QMessageBox.information(
+                    self,
+                    "Предсказание недоступно",
+                    "\n".join([
+                        "Не удалось получить предсказание для некоторых кислот:",
+                        *errors,
+                        "\nПроверьте наличие соответствующих файлов .model в папке modelsNew (имя = русское название кислоты).",
+                    ])
+                )
+            except Exception:
+                pass
+
+    def _build_features_from_feeds(self) -> pd.DataFrame | None:
+        """Строит одну строку признаков из таблицы кормов.
+        Стратегия: берём все числовые значения по строкам (кроме первого столбца и столбца действий),
+        заполняем отсутствующие нулями, разворачиваем в вектор.
+        """
+        table = getattr(self.feeds, "table", None)
+        if not isinstance(table, QtWidgets.QTableWidget):
+            return None
+        total_rows = table.rowCount()
+        if total_rows == 0:
+            return None
+        # исключаем последнюю строку с '+'
+        data_rows = max(0, total_rows - 1)
+        values: list[float] = []
+        last_action_col = max(0, table.columnCount() - 1)
+        for r in range(data_rows):
+            for c in range(1, last_action_col):  # пропускаем столбец названия (0)
+                item = table.item(r, c)
+                txt = item.text() if item else ""
+                try:
+                    values.append(float(str(txt).replace(',', '.')))
+                except Exception:
+                    values.append(0.0)
+        if not values:
+            return None
+        # Модели обучены на 27 базовых признаках (после PolynomialFeatures degree=3 получается 4060)
+        TARGET_BASE_FEATURES = 27
+        if len(values) < TARGET_BASE_FEATURES:
+            values = values + [0.0] * (TARGET_BASE_FEATURES - len(values))
+        elif len(values) > TARGET_BASE_FEATURES:
+            values = values[:TARGET_BASE_FEATURES]
+        cols = [f"f{i}" for i in range(TARGET_BASE_FEATURES)]
+        X = pd.DataFrame([values], columns=cols)
+        return X
 
     def _on_load_ration(self):
         dlg = QtWidgets.QFileDialog(self, "Выберите файл PDF", "", "PDF Files (*.pdf)")
