@@ -9,7 +9,7 @@ import sys
 import random
 
 from params import *
-<<<<<<< HEAD
+
 import numpy as np  # for feature vector
 import pandas as pd  # for ml input
 try:
@@ -22,8 +22,7 @@ try:
     import parserFunc  # type: ignore
 except Exception:
     parserFunc = None  # будет обработано при нажатии
-=======
->>>>>>> parent of 67905e1 (Very nice changes)
+
 from themes import ThemeManager
 from widgets import SummaryPanel, FeedsGroup
 
@@ -251,7 +250,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.output_table = QtWidgets.QTableWidget()
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
-<<<<<<< HEAD
+
         self.calculate_btn.clicked.connect(self._on_calculate_clicked)
 
     def _connect_feeds_signals(self) -> None:
@@ -388,9 +387,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.calculate_parameters()
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
-=======
+
         self.calculate_btn.clicked.connect(self.calculate_parameters)
->>>>>>> parent of 67905e1 (Very nice changes)
 
     def _predict_and_update_metrics(self) -> None:
         """Запуск ML-предсказаний и обновление таблицы ЖК."""
@@ -441,7 +439,7 @@ class MainWindow(QtWidgets.QMainWindow):
             except Exception:
                 pass
 
-    def _build_features_from_feeds(self) -> pd.DataFrame | None:
+    def _build_features_from_feeds(self):
         """Строит одну строку признаков из таблицы кормов.
         Стратегия: берём все числовые значения по строкам (кроме первого столбца и столбца действий),
         заполняем отсутствующие нулями, разворачиваем в вектор.
@@ -477,12 +475,12 @@ class MainWindow(QtWidgets.QMainWindow):
         return X
 
     def _on_load_ration(self):
-        dlg = QtWidgets.QFileDialog(self, "Выберите файл Excel", "", "Excel Files (*.xlsx *.xls)")
+        dlg = QtWidgets.QFileDialog(self, "Выберите файл PDF", "", "PDF Files (*.pdf)")
         dlg.setFileMode(QtWidgets.QFileDialog.ExistingFile)
         if dlg.exec() == QtWidgets.QDialog.Accepted:
             paths = dlg.selectedFiles()
             if paths:
-                self.feeds.load_from_excel(paths[0])
+                self.feeds.load_from_pdf(paths[0])
 
     def _create_menu_bar(self):
         """Create the menu bar with View menu for theme selection"""
