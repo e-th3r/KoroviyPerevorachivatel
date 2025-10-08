@@ -6,15 +6,19 @@ import pandas as pd
 
 import re
 
+'''Преобразует коды кормов Эконивы в читаемый человеком вид'''
 def foodParse(code):
     pattern = r'.*\d{4}\.\d{2}.(\d{2})\.(\d{2})\.\d{1,2}\.\d{2}.*'
     #code = "3637.07.05.02.1.24"
 
+    '''Парсинг с помощью регулярных выражений'''
     match = re.search(pattern, code)
     if match:
+        '''Выносим данные культуры и типа корма с кодировки'''
         culture = match.group(1)  # третья пара: 05
         feedType = match.group(2)  # четвертая пара: 02
 
+        '''Коды из файла с расшифровкой кормов'''
         feedTypeDecoded = str()
         if(feedType == '01'):
             feedTypeDecoded = 'Сенаж'
@@ -25,26 +29,29 @@ def foodParse(code):
         else:
             feedTypeDecoded = 'ПрочийКорм'
 
-
+        '''Вывод обработанного значения'''
         return feedTypeDecoded + '_Культура' + culture
     else:
+        '''Если код не найден, вернём обычный код'''
         return code
 
 
 def processTable(table : pd.DataFrame):
 
+    '''Первый шаг в анализе типа таблицы'''
     isFoodTable_s1 = False
     isParamsTable_s1 = False
     isNotFullTable_s1 = False
     isOtherTable_s1 = False
 
+    '''Второй шаг в анализе типа таблицы'''
     isFoodTable_s2 = False
     isParamsTable_s2 = False
     isCNCPSTable_s2 = False
 
     name = str(table.iloc[0,0])
 
-    #print(name)
+    '''Парсим данные из таблицы'''
     if(table.iloc[0,1] != ''):
         isNotFullTable_s1 = True
     else:
@@ -55,13 +62,14 @@ def processTable(table : pd.DataFrame):
         else:
             isOtherTable_s1 = True
 
-    #print('------------------------')
+    '''Вывод таблицы, если она не кормовая/CNCPS/Сводного анализа'''
     if(isOtherTable_s1 == True):
         return {'type': 'other', 'table': table}
 
     if(isNotFullTable_s1 == False):
         table = table.drop(index=0)
 
+    '''Шаг 2 анализа таблиц'''
     name_unique = str(table.iloc[0,0])
     if('Нутриент' in name_unique):
         isParamsTable_s2 = True
@@ -75,7 +83,7 @@ def processTable(table : pd.DataFrame):
     table_new = pd.DataFrame(table.values[1:], columns=table_headers)
     table_new = table_new.loc[:,~table_new.columns.duplicated()].copy()
 
-
+    '''Вывод таблиц по типам'''
     if(isFoodTable_s1 or isFoodTable_s2):
         return {'type': 'food', 'table': table_new}
     elif(isParamsTable_s1 or isParamsTable_s2):
@@ -83,6 +91,7 @@ def processTable(table : pd.DataFrame):
     elif(isCNCPSTable_s2):
         return {'type': 'CNCPS', 'table': table_new}
         
+'''Парсит файлы со сводным анализом, кормамии и CNCPS(если есть)'''
 def parseFile(path: str, foodMasterArray: pd.DataFrame, paramsMasterArray: pd.DataFrame, CNCPSMasterArray: pd.DataFrame):
     tables = camelot.read_pdf(path, pages='all')
     print(path)
