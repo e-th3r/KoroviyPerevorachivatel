@@ -1,6 +1,5 @@
 
 import camelot
-import xlsxwriter
 import os
 import pandas as pd
 

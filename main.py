@@ -7,6 +7,7 @@ from __future__ import annotations
 from PySide6 import QtWidgets, QtCore, QtGui
 import sys
 import random
+import parserFunc
 
 from params import *
 import numpy as np  # for feature vector
