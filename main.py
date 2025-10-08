@@ -9,6 +9,7 @@ import sys
 import random
 
 from params import *
+<<<<<<< HEAD
 import numpy as np  # for feature vector
 import pandas as pd  # for ml input
 try:
@@ -21,6 +22,8 @@ try:
     import parserFunc  # type: ignore
 except Exception:
     parserFunc = None  # будет обработано при нажатии
+=======
+>>>>>>> parent of 67905e1 (Very nice changes)
 from themes import ThemeManager
 from widgets import SummaryPanel, FeedsGroup
 
@@ -69,7 +72,24 @@ class MainWindow(QtWidgets.QMainWindow):
         top_bar.addSpacing(8)
         top_bar.addWidget(self.current_values_btn)
         top_bar.addStretch(1)
-        # Оптимизация перенесена в нижний правый футер панели справа
+        caption_opt = QtWidgets.QLabel("Оптимизировать по")
+        caption_opt.setStyleSheet("font-weight: 600;")
+        top_bar.addWidget(caption_opt)
+        self.optimize_combo = QtWidgets.QComboBox()
+        self.optimize_combo.addItems(["ЧЭЛ (NEL)", "Белку", "Энергии", "Прибыли"])
+        self.optimize_combo.setMinimumWidth(180)
+        top_bar.addWidget(self.optimize_combo)
+        # Green optimize action button
+        self.optimize_btn = QtWidgets.QPushButton("Оптимизировать")
+        self.optimize_btn.setMinimumHeight(40)
+        self.optimize_btn.setStyleSheet(
+            """
+            QPushButton { background-color: #2e7d32; color: white; border: 0px; padding: 8px 16px; border-radius: 8px; font-weight: 700; }
+            QPushButton:hover { background-color: #1b5e20; }
+            QPushButton:pressed { background-color: #145a17; }
+            """
+        )
+        top_bar.addWidget(self.optimize_btn)
         main_layout.addLayout(top_bar)
 
         splitter = QtWidgets.QSplitter()
@@ -83,12 +103,6 @@ class MainWindow(QtWidgets.QMainWindow):
         # Make feeds group expand
         self.feeds.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         left_layout.addWidget(self.feeds)
-        # Подписываемся на изменения кормов
-        self._metrics_grayed = False
-        self.consensus_dirty = False
-        self._suppress_feed_change = False
-        self._feeds_prev_values: dict[tuple[int, int], str] = {}
-        self._connect_feeds_signals()
         # Summary block under feeds
         self.summary = SummaryPanel()
         self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
@@ -102,21 +116,7 @@ class MainWindow(QtWidgets.QMainWindow):
         right_layout = QtWidgets.QVBoxLayout(right_panel)
         header_label = QtWidgets.QLabel("Прогнозные значения ЖК")
         header_label.setStyleSheet("font-size: 20px; font-weight: 700;")
-        # В шапке справа — кнопка «Консенсус прогноз»
-        header_row = QtWidgets.QHBoxLayout()
-        header_row.addWidget(header_label)
-        header_row.addStretch(1)
-        self.calculate_btn = QtWidgets.QPushButton("Консенсус прогноз")
-        self.calculate_btn.setMinimumHeight(48)
-        self.calculate_btn.setStyleSheet(
-            """
-            QPushButton { background-color: #f57c00; color: white; border: 0px; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 16px; }
-            QPushButton:hover { background-color: #ef6c00; }
-            QPushButton:pressed { background-color: #e65100; }
-            """
-        )
-        header_row.addWidget(self.calculate_btn)
-        right_layout.addLayout(header_row)
+        right_layout.addWidget(header_label)
 
         self.right_tabs = QtWidgets.QTabWidget()
         right_layout.addWidget(self.right_tabs, 1)
@@ -235,32 +235,23 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
 
-        # Нижний футер правой панели: блок «Оптимизировать по»
-        optimize_footer = QtWidgets.QHBoxLayout()
-        optimize_footer.addStretch(1)
-        caption_opt = QtWidgets.QLabel("Оптимизировать по")
-        caption_opt.setStyleSheet("font-weight: 600;")
-        optimize_footer.addWidget(caption_opt)
-        self.optimize_combo = QtWidgets.QComboBox()
-        self.optimize_combo.addItems(["ЧЭЛ (NEL)", "Белку", "Энергии", "Прибыли"])
-        self.optimize_combo.setMinimumWidth(180)
-        optimize_footer.addWidget(self.optimize_combo)
-        self.optimize_btn = QtWidgets.QPushButton("Оптимизировать")
-        self.optimize_btn.setMinimumHeight(40)
-        self.optimize_btn.setStyleSheet(
+        # Place consensus button inside right panel
+        self.calculate_btn = QtWidgets.QPushButton("Консенсус прогноз")
+        self.calculate_btn.setMinimumHeight(48)
+        self.calculate_btn.setStyleSheet(
             """
-            QPushButton { background-color: #2e7d32; color: white; border: 0px; padding: 8px 16px; border-radius: 8px; font-weight: 700; }
-            QPushButton:hover { background-color: #1b5e20; }
-            QPushButton:pressed { background-color: #145a17; }
+            QPushButton { background-color: #f57c00; color: white; border: 0px; padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 16px; }
+            QPushButton:hover { background-color: #ef6c00; }
+            QPushButton:pressed { background-color: #e65100; }
             """
         )
-        optimize_footer.addWidget(self.optimize_btn)
-        right_layout.addLayout(optimize_footer)
+        right_layout.addWidget(self.calculate_btn, alignment=QtCore.Qt.AlignHCenter)
 
         # Technical output table hidden (demo)
         self.output_table = QtWidgets.QTableWidget()
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
+<<<<<<< HEAD
         self.calculate_btn.clicked.connect(self._on_calculate_clicked)
 
     def _connect_feeds_signals(self) -> None:
@@ -397,6 +388,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.calculate_parameters()
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
+=======
+        self.calculate_btn.clicked.connect(self.calculate_parameters)
+>>>>>>> parent of 67905e1 (Very nice changes)
 
     def _predict_and_update_metrics(self) -> None:
         """Запуск ML-предсказаний и обновление таблицы ЖК."""
@@ -483,51 +477,12 @@ class MainWindow(QtWidgets.QMainWindow):
         return X
 
     def _on_load_ration(self):
-        dlg = QtWidgets.QFileDialog(self, "Выберите файл PDF", "", "PDF Files (*.pdf)")
+        dlg = QtWidgets.QFileDialog(self, "Выберите файл Excel", "", "Excel Files (*.xlsx *.xls)")
         dlg.setFileMode(QtWidgets.QFileDialog.ExistingFile)
         if dlg.exec() == QtWidgets.QDialog.Accepted:
             paths = dlg.selectedFiles()
             if paths:
-                file_path = paths[0]
-                rows: list[list[str]] | None = None
-                if parserFunc is not None:
-                    try:
-                        if hasattr(parserFunc, 'parse_feeds_table'):
-                            headers, rows = parserFunc.parse_feeds_table(file_path)  # type: ignore[attr-defined]
-                            if headers and hasattr(self.feeds, 'load_dynamic'):
-                                # Динамическая загрузка с заголовками и подписью файла
-                                base_name = QtCore.QFileInfo(file_path).fileName()
-                                self.feeds.load_dynamic(headers=headers, rows=rows or [], source_name=base_name)
-                                self._set_metrics_grayed(True)
-                                self.consensus_dirty = True
-                                return
-                        if hasattr(parserFunc, 'parse_feeds_rows') and not rows:
-                            rows = parserFunc.parse_feeds_rows(file_path)  # type: ignore[attr-defined]
-                        else:
-                            # Старый путь совместимости через parseFile
-                            import pandas as pd
-                            food_df, _, _ = parserFunc.parseFile(file_path, pd.DataFrame(), pd.DataFrame(), pd.DataFrame())  # type: ignore[attr-defined]
-                            if not food_df.empty:
-                                rows = []
-                                last_row = food_df.tail(1).iloc[0]
-                                for col in food_df.columns:
-                                    if col == 'name':
-                                        continue
-                                    val = last_row[col]
-                                    if pd.isna(val):
-                                        continue
-                                    rows.append([str(col), str(val), "", "", "", "", ""])  # заполняем только название и одно значение
-                    except Exception as e:
-                        QtWidgets.QMessageBox.warning(self, "Парсер", f"Ошибка парсинга файла:\n{e}")
-                if not rows:
-                    QtWidgets.QMessageBox.information(self, "Парсер", "Не удалось распарсить файл или модуль parserFunc не найден.")
-                    return
-                # Полностью заменить таблицу кормов (без динамических заголовков)
-                if hasattr(self.feeds, "load_from_rows"):
-                    self.feeds.load_from_rows(rows)
-                # помечаем результат как «требует пересчёта» и «серим» ЖК
-                self._set_metrics_grayed(True)
-                self.consensus_dirty = True
+                self.feeds.load_from_excel(paths[0])
 
     def _create_menu_bar(self):
         """Create the menu bar with View menu for theme selection"""
@@ -895,6 +850,17 @@ class ConsensusDialog(QtWidgets.QDialog):
         footer.addWidget(new_btn)
 
 
+def main():
+    app = QtWidgets.QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
+
+
 class AcidDetailDialog(QtWidgets.QDialog):
     def __init__(self, *, code: str, rus_name: str, target_low: float, target_high: float, predicted: float, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
@@ -913,38 +879,9 @@ class AcidDetailDialog(QtWidgets.QDialog):
         grid.addRow("Целевой максимум:", QtWidgets.QLabel(f"{target_high:.2f}"))
         grid.addRow("Прогноз:", QtWidgets.QLabel(f"{predicted:.2f}"))
 
-        # Статус и краткая информация
-        status, status_color = self._calc_status(predicted, target_low, target_high)
-        status_row = QtWidgets.QHBoxLayout()
-        chip = QtWidgets.QLabel(status.upper())
-        chip.setStyleSheet(f"padding:3px 8px; border-radius:10px; font-weight:700; color:white; background:{status_color};")
-        status_row.addWidget(QtWidgets.QLabel("Статус:"))
-        status_row.addWidget(chip)
-        status_row.addStretch(1)
-        v.addLayout(status_row)
-
-        info_title = QtWidgets.QLabel("Информация")
-        info_title.setStyleSheet("font-weight:700; margin-top:6px;")
-        v.addWidget(info_title)
-        info = QtWidgets.QLabel(self._get_acid_info_text(code, rus_name))
-        info.setWordWrap(True)
-        v.addWidget(info)
-
         # Мини-бар в диалоге
         mini = self._make_range_bar_preview(predicted, target_low, target_high)
         v.addWidget(mini)
-
-        # Рекомендации
-        rec_title = QtWidgets.QLabel("Пожелания")
-        rec_title.setStyleSheet("font-weight:700; margin-top:6px;")
-        v.addWidget(rec_title)
-        rec_list = QtWidgets.QListWidget()
-        rec_list.setStyleSheet("QListWidget{border:1px solid #ddd; border-radius:6px;}")
-        for tip in self._get_recommendations(code, predicted, target_low, target_high):
-            item = QtWidgets.QListWidgetItem(f"• {tip}")
-            rec_list.addItem(item)
-        rec_list.setMaximumHeight(120)
-        v.addWidget(rec_list)
 
         btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok)
         btns.accepted.connect(self.accept)
@@ -956,56 +893,3 @@ class AcidDetailDialog(QtWidgets.QDialog):
         l.setContentsMargins(0, 0, 0, 0)
         l.addWidget(MainWindow._make_range_bar_cell(self=MainWindow, predicted_value=predicted, target_low=low, target_high=high, max_value=max(high * 1.6, predicted * 1.3)))
         return container
-
-    def _calc_status(self, x: float, low: float, high: float) -> tuple[str, str]:
-        if low <= x <= high:
-            return ("в норме", "#2e7d32")
-        if x < low:
-            return ("ниже", "#f9a825")
-        return ("выше", "#c62828")
-
-    def _get_acid_info_text(self, code: str, rus_name: str) -> str:
-        # Краткие описания по основным кислотам
-        descriptions = {
-            "C16:0": "Пальмитиновая кислота — ключевой компонент жира молока, отражает баланс энергии и липидного обмена.",
-            "C18:0": "Стеариновая кислота — результат биогидрогенизации в рубце, растёт при избытке насыщенных жиров.",
-            "C18:1": "Олеиновая кислота — мононенасыщенная; повышается при липолизе, связана с метаболическим состоянием.",
-            "C18:2": "Линолевая кислота — источник омега‑6; чувствительна к уровню крахмала и масличных добавок.",
-            "C18:3": "Линоленовая кислота — омега‑3; поступает с травой/люцерной и масличными культурами.",
-        }
-        return descriptions.get(code, f"{rus_name} — показатель жирнокислотного профиля, используемый для оценки рациона и обмена.")
-
-    def _get_recommendations(self, code: str, x: float, low: float, high: float) -> list[str]:
-        recs: list[str] = []
-        if low <= x <= high:
-            return ["Показатель в целевом диапазоне — сохраняйте текущий рацион."]
-        if x < low:
-            recs.extend([
-                "Умеренно повысить энергию рациона (крахмал/концентраты) без риска ацидоза.",
-                "Добавить источники ненасыщенных жирных кислот (масличные, жмыхи) при необходимости.",
-                "Проверить фактическое потребление СВ и структуру НДК (эффективная клетчатка).",
-            ])
-        else:  # x > high
-            recs.extend([
-                "Снизить долю добавленных жиров или заменить часть на инертные/защищённые формы.",
-                "Сбалансировать крахмал и НДК для стабилизации брожения в рубце.",
-                "Проверить соотношение сахара/крахмала и буферизацию (сода, живые дрожжи).",
-            ])
-        # Тонкие корректировки по коду (примерные)
-        if code == "C16:0" and x > high:
-            recs.append("Ограничить пальмитат/пальмитиновый жир в добавках.")
-        if code == "C18:0" and x > high:
-            recs.append("Сократить насыщенные жиры, повысить долю легкоферментируемых углеводов в пределах безопасного pH.")
-        if code == "C18:1" and x < low:
-            recs.append("Источник олеина: рапсовый жмых/масло в защищённой форме.")
-        return recs[:5]
-
-def main():
-    app = QtWidgets.QApplication(sys.argv)
-    window = MainWindow()
-    window.show()
-    sys.exit(app.exec())
-
-
-if __name__ == "__main__":
-    main()
