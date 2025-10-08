@@ -119,3 +119,63 @@ class SummaryPanel(QtWidgets.QGroupBox):
         for r, row in enumerate(demo_econ):
             for c, val in enumerate(row):
                 self.table_econ.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
+
+    def populate_with_nutrients(self, nutrients_dict: dict):
+        """Заполняет таблицу расчетных показателей значениями нутриентов"""
+        # Основные нутриенты для отображения
+        key_nutrients = [
+            ("СП", "%", "г"),
+            ("НРП", "% СП", "—"),
+            ("Сол. КП", "%", "г"),
+            ("aNDFom", "%", "г"),
+            ("peNDF", "%", "г"),
+            ("Крахмал", "%", "г"),
+            ("Сахар (ВРУ)", "%", "г"),
+            ("ОЖК", "%", "г"),
+            ("ОЭ", "МДж/кг", "МДж"),
+            ("НВУ", "%", "г"),
+            ("НСУ", "%", "г"),
+            ("СЖ", "%", "г"),
+            ("Зола", "%", "г"),
+            ("Ca", "%", "г"),
+            ("P", "%", "г"),
+            ("Mg", "%", "г"),
+            ("K", "%", "г"),
+            ("Na", "%", "г"),
+            ("Cl", "%", "г"),
+            ("S", "%", "г"),
+        ]
+        
+        # Фильтруем только те нутриенты, которые есть в словаре
+        available_nutrients = []
+        for nutrient, unit, display_unit in key_nutrients:
+            if nutrient in nutrients_dict:
+                value = nutrients_dict[nutrient]
+                available_nutrients.append((nutrient, unit, f"{value:.2f}", f"{value:.2f}", display_unit))
+        
+        self.table_summary.setRowCount(len(available_nutrients))
+        for r, (nutrient, unit, sv_value, content_value, display_unit) in enumerate(available_nutrients):
+            self.table_summary.setItem(r, 0, QtWidgets.QTableWidgetItem(nutrient))
+            self.table_summary.setItem(r, 1, QtWidgets.QTableWidgetItem(unit))
+            self.table_summary.setItem(r, 2, QtWidgets.QTableWidgetItem(sv_value))
+            self.table_summary.setItem(r, 3, QtWidgets.QTableWidgetItem(content_value))
+            self.table_summary.setItem(r, 4, QtWidgets.QTableWidgetItem(display_unit))
+
+    def update_nutrients(self, nutrients_dict: dict):
+        """Обновляет значения нутриентов в таблице"""
+        for r in range(self.table_summary.rowCount()):
+            nutrient_item = self.table_summary.item(r, 0)
+            if nutrient_item is None:
+                continue
+            
+            nutrient_name = nutrient_item.text()
+            if nutrient_name in nutrients_dict:
+                value = nutrients_dict[nutrient_name]
+                # Обновляем значения в колонках СВ и Содержание
+                self.table_summary.setItem(r, 2, QtWidgets.QTableWidgetItem(f"{value:.2f}"))
+                self.table_summary.setItem(r, 3, QtWidgets.QTableWidgetItem(f"{value:.2f}"))
+
+    def ensure_populated(self):
+        """Убеждается, что таблица заполнена (демо-данными, если пустая)"""
+        if self.table_summary.rowCount() == 0:
+            self.populate_demo()
