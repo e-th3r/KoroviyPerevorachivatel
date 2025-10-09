@@ -13,14 +13,49 @@ class SummaryPanel(QtWidgets.QGroupBox):
         # Make the block a bit bigger by default
         self.setMinimumHeight(360)
 
-        # Optional sections toggles
-        toggles_row = QtWidgets.QHBoxLayout()
+        # Кнопка "Рассчитать" и опциональные секции
+        controls_row = QtWidgets.QHBoxLayout()
+        
+        # Optional sections toggles (слева)
         self.chk_cncps = QtWidgets.QCheckBox("Показать «Сводка CNCPS»")
         self.chk_econ = QtWidgets.QCheckBox("Показать «Экономический отчет»")
-        toggles_row.addWidget(self.chk_cncps)
-        toggles_row.addWidget(self.chk_econ)
-        toggles_row.addStretch(1)
-        root_layout.addLayout(toggles_row)
+        controls_row.addWidget(self.chk_cncps)
+        controls_row.addWidget(self.chk_econ)
+        
+        # Разделитель
+        controls_row.addStretch(1)
+        
+        # Кнопка "Рассчитать" (справа)
+        self.calculate_nutrients_btn = QtWidgets.QPushButton("Рассчитать")
+        self.calculate_nutrients_btn.setMinimumHeight(36)
+        self.calculate_nutrients_btn.setStyleSheet(
+            """
+            QPushButton { 
+                background-color: #1976d2; 
+                color: white; 
+                border: 0px; 
+                padding: 8px 16px; 
+                border-radius: 6px; 
+                font-weight: 600; 
+                font-size: 14px; 
+            }
+            QPushButton:hover { 
+                background-color: #1565c0; 
+            }
+            QPushButton:pressed { 
+                background-color: #0d47a1; 
+            }
+            QPushButton:disabled { 
+                background-color: #cccccc; 
+                color: #666666; 
+            }
+            """
+        )
+        # Кнопка изначально неактивна
+        self.calculate_nutrients_btn.setEnabled(False)
+        controls_row.addWidget(self.calculate_nutrients_btn)
+        
+        root_layout.addLayout(controls_row)
 
         # Scrollable content area
         scroll = QtWidgets.QScrollArea()
@@ -29,7 +64,7 @@ class SummaryPanel(QtWidgets.QGroupBox):
 
         content = QtWidgets.QWidget()
         scroll.setWidget(content)
-        content_layout = QtWidgets.QVBoxLayout(content)
+        content_layout = QtWidgets.QHBoxLayout(content)  # Changed to horizontal layout
 
         # 1) Сводный анализ: Лактирующая корова (always visible)
         self.gb_summary = QtWidgets.QGroupBox("Сводный анализ: Лактирующая корова")
@@ -78,8 +113,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
         gb3_layout.addWidget(self.table_econ)
         content_layout.addWidget(self.gb_econ)
         self.gb_econ.setVisible(False)
-
-        content_layout.addStretch(1)
 
         # Wire toggles
         self.chk_cncps.toggled.connect(self.gb_cncps.setVisible)
