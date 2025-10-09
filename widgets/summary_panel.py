@@ -77,6 +77,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
             "Содержание",
             "Единица",
         ])
+        # Запретить ручное редактирование ячеек
+        self.table_summary.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table_summary.horizontalHeader().setStretchLastSection(True)
         self.table_summary.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         gb1_layout.addWidget(self.table_summary)
@@ -92,6 +94,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
             "Значение",
             "Комментарий",
         ])
+        # Запретить ручное редактирование ячеек
+        self.table_cncps.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table_cncps.horizontalHeader().setStretchLastSection(True)
         self.table_cncps.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         gb2_layout.addWidget(self.table_cncps)
@@ -108,6 +112,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
             "Значение",
             "Примечание",
         ])
+        # Запретить ручное редактирование ячеек
+        self.table_econ.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table_econ.horizontalHeader().setStretchLastSection(True)
         self.table_econ.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         gb3_layout.addWidget(self.table_econ)

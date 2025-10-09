@@ -10,6 +10,15 @@ import xlsxwriter
 import tempfile
 
 
+class ClickableLabel(QtWidgets.QLabel):
+    clicked = QtCore.Signal()
+    def mousePressEvent(self, event):
+        try:
+            self.clicked.emit()
+        finally:
+            super().mousePressEvent(event)
+
+
 class FeedsGroup(QtWidgets.QGroupBox):
     def __init__(self, parent=None):
         super().__init__("Корма", parent)
@@ -18,9 +27,10 @@ class FeedsGroup(QtWidgets.QGroupBox):
         self.setStyleSheet("")
         self._all_ingredients: list[str] = []
         self._load_all_ingredients()
+        self._label_user_overridden: bool = False
 
         controls = QtWidgets.QHBoxLayout()
-        self.file_label = QtWidgets.QLabel("")
+        self.file_label = ClickableLabel("")
         self.file_label.setStyleSheet("color:#222; font-weight: bold; font-size: 18px; margin: 4px 0px;")
         controls.addWidget(self.file_label, 1)
         self.remove_all_btn = QtWidgets.QPushButton("Отчет в Excel")
@@ -44,6 +54,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
 
         # Wire actions
         self.remove_all_btn.clicked.connect(self._create_excel_report)
+        self.file_label.clicked.connect(self._on_label_clicked)
 
         # Populate with demo rows
         self._add_demo_rows()
@@ -118,6 +129,14 @@ class FeedsGroup(QtWidgets.QGroupBox):
             item.setFlags(QtCore.Qt.ItemIsEnabled)  # not editable/selectable
             self.table.setItem(adder_row, c, item)
 
+    def _on_label_clicked(self):
+        current = self.file_label.text().strip()
+        text, ok = QtWidgets.QInputDialog.getText(self, "Имя рациона", "Введите название:", text=current)
+        if ok:
+            new_name = text.strip() or current
+            self.file_label.setText(new_name)
+            self._label_user_overridden = True
+
     def _normalize_action_buttons(self):
         # Rebuild delete buttons for all data rows (exclude last adder row)
         total = self.table.rowCount()
@@ -184,9 +203,21 @@ class FeedsGroup(QtWidgets.QGroupBox):
                 cells.append("")
             self._insert_data_row(cells)
         self._ensure_adder_row()
-        # Показать имя файла над таблицей
+        # Показать имя файла над таблицей и сбросить пользовательское переименование
         if isinstance(source_name, str):
             self.file_label.setText(source_name)
+            self._label_user_overridden = False
+
+    def set_source_name(self, name: str):
+        self.file_label.setText(str(name))
+        self._label_user_overridden = False
+
+    def mark_user_modified(self):
+        # Если пользователь уже вручную переименовал — ничего не делаем
+        if self._label_user_overridden:
+            return
+        if self.file_label.text().strip() != "пользовательский рацион":
+            self.file_label.setText("пользовательский рацион")
 
     def _on_add_clicked(self):
         # Insert new data row before the last (adder) row

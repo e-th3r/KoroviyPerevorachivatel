@@ -10,7 +10,7 @@ app = QtWidgets.QApplication(sys.argv)
 window = QtWidgets.QWidget()
 
 # Установка заголовка главного окна
-window.setWindowTitle("Предикт молока")
+window.setWindowTitle("CowFlipper")
 
 # Установка размеров главного окна
 window.resize(640, 480)
