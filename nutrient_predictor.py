@@ -419,6 +419,6 @@ if __name__ == "__main__":
     
     if nutrients:
         for nutrient, value in nutrients.items():
-            print(f"  {nutrient}: {value:.4f}")
+            print(f"  {nutrient}: {value:.2f}")
     else:
         print("Ошибка при предсказании нутриентов")

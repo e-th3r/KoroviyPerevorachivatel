@@ -372,7 +372,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if nutrients is not None:
                 print(f"Получено {len(nutrients)} нутриентов:")
                 for nutrient, value in nutrients.items():
-                    print(f"  {nutrient}: {value:.4f}")
+                    print(f"  {nutrient}: {value:.2f}")
                 
                 # Обновляем панель сводного анализа
                 self._update_summary_with_nutrients(nutrients)
@@ -526,7 +526,7 @@ class MainWindow(QtWidgets.QMainWindow):
                         
                         # Проверяем, изменилось ли значение
                         old_value = value_item.text()
-                        new_value = f"{predicted_value:.4f}"
+                        new_value = f"{predicted_value:.2f}"
                         
                         if old_value != new_value:
                             # Выделяем измененную ячейку
@@ -534,7 +534,7 @@ class MainWindow(QtWidgets.QMainWindow):
                         
                         value_item.setText(new_value)
                         updated_count += 1
-                        print(f"Обновлен нутриент: {nutrient_name} = {predicted_value:.4f}")
+                        print(f"Обновлен нутриент: {nutrient_name} = {predicted_value:.2f}")
                         break
             
             print(f"Обновлено {updated_count} нутриентов в таблице сводного анализа")
@@ -1198,7 +1198,7 @@ class MainWindow(QtWidgets.QMainWindow):
         bar.setMinimum(0)
         bar.setMaximum(int(max_value * 10))
         bar.setValue(int(clamped * 10))
-        bar.setFormat(f"{numeric_value:.1f}")
+        bar.setFormat(f"{numeric_value:.2f}")
         bar.setFixedHeight(18)
         bar.setStyleSheet(
             f"""
@@ -1246,7 +1246,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
                 # Подпись ПЗ у правого края бара
                 painter.setPen(QtGui.QColor("#222"))
-                text_pz = f"ПЗ: {self.predicted:.1f}"
+                text_pz = f"ПЗ: {self.predicted:.2f}"
                 text_rect = QtCore.QRectF(rect.left() + 4, rect.top(), rect.width() - 8, rect.height())
                 painter.drawText(text_rect, int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), text_pz)
 
@@ -1259,7 +1259,7 @@ class MainWindow(QtWidgets.QMainWindow):
         h.setContentsMargins(6, 4, 6, 4)
         h.setSpacing(8)
         h.addWidget(gauge)
-        cp_label = QtWidgets.QLabel(f"ЦП: {float(current_value):.1f}")
+        cp_label = QtWidgets.QLabel(f"ЦП: {float(current_value):.2f}")
         cp_label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
         h.addWidget(cp_label)
         return container
@@ -1339,7 +1339,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
                 # Текст ПЗ у правого края бара
                 painter.setPen(QtGui.QColor("#222"))
-                painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.1f}")
+                painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.2f}")
 
                 painter.end()
 
