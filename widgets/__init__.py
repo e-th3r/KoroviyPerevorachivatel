@@ -1,6 +1,3 @@
-"""
-Widgets package for the application.
-"""
 
 from .indicators_panel import IndicatorsPanel
 from .summary_panel import SummaryPanel

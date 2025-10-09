@@ -35,8 +35,8 @@ class FeedToNutrientPredictor:
             # Загрузка модели корма -> нутриенты
             self.feed_to_nutrients_model = joblib.load(feed_model_path)
             columns_data = joblib.load(columns_path)
-            self.feed_feature_names = columns_data['features']   # Имена кормов (очищенные)
-            self.nutrient_names = columns_data['targets']        # Имена всех нутриентов
+            self.feed_feature_names = columns_data['features'] # Имена кормов (очищенные)
+            self.nutrient_names = columns_data['targets'] # Имена всех нутриентов
             
             print(f"  - Модель 'корма -> нутриенты' загружена.")
             print(f"  - Количество кормов: {len(self.feed_feature_names)}")
@@ -99,7 +99,7 @@ class FeedToNutrientPredictor:
             
             # Создаем DataFrame с кормами
             ration_df = pd.DataFrame(columns=self.feed_feature_names)
-            ration_df.loc[0] = 0  # Инициализируем нулями
+            ration_df.loc[0] = 0 # Инициализируем нулями
             
             # Заполняем значениями из пользовательского рациона
             for original_name, value in user_ration_dict.items():
@@ -168,7 +168,7 @@ class FeedToNutrientPredictor:
         
         if total_feed_amount > 0:
             # Простая логика корректировки на основе количества кормов
-            adjustment_factor = min(1.2, max(0.8, total_feed_amount / 30.0))  # Нормализуем к 30 кг
+            adjustment_factor = min(1.2, max(0.8, total_feed_amount / 30.0)) # Нормализуем к 30 кг
             print(f"Коэффициент корректировки: {adjustment_factor:.2f}")
             
             # Анализируем состав рациона для более точной корректировки
@@ -327,9 +327,7 @@ class FeedToNutrientPredictor:
         return self.nutrient_names.copy()
 
 
-# ==============================================================================
 # Функции для интеграции с существующей системой
-# ==============================================================================
 
 def create_nutrient_predictor(feed_model_path: str = None, columns_path: str = None, force_demo: bool = False) -> Optional[FeedToNutrientPredictor]:
     """
@@ -389,9 +387,7 @@ def predict_nutrients_for_ration(ration_dict: Dict[str, float],
         return None
 
 
-# ==============================================================================
 # Пример использования
-# ==============================================================================
 if __name__ == "__main__":
     # Пример использования предсказателя нутриентов
     

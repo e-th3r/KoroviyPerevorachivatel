@@ -1,7 +1,3 @@
-"""
-Theme management module for the application.
-Contains all theme definitions and styling.
-"""
 
 class ThemeManager:
     """Manages application themes and styling"""

@@ -1,8 +1,3 @@
-"""
-Main application file for Предикт молока.
-This is the entry point of the application.
-"""
-
 from __future__ import annotations
 from PySide6 import QtWidgets, QtCore, QtGui
 import sys
@@ -10,12 +5,17 @@ import random
 import os
 
 from params import *
-import numpy as np  # for feature vector
-import pandas as pd  # for ml input
+import numpy as np
+import pandas as pd
 try:
-    import ml3  # model inference
+    import ml3
 except Exception:
     ml3 = None
+
+try:
+    import correlations
+except Exception:
+    correlations = None
 
 try:
     from nutrient_predictor import FeedToNutrientPredictor, create_nutrient_predictor
@@ -25,9 +25,9 @@ except Exception:
 try:
     # ожидаем модуль с функцией парсинга excel -> список строк кормов
     # допустимые имена: parse_feeds(file_path) или parse(file_path)
-    import parserFunc  # type: ignore
+    import parserFunc
 except Exception:
-    parserFunc = None  # будет обработано при нажатии
+    parserFunc = None # будет обработано при нажатии
 from themes import ThemeManager
 from widgets import SummaryPanel, FeedsGroup
 
@@ -35,16 +35,13 @@ from widgets import SummaryPanel, FeedsGroup
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Предикт молока")
+        self.setWindowTitle("CowFlipper")
         self.resize(1280, 800)
         
-        # Create menu bar
         self._create_menu_bar()
         
-        # Initialize theme
         self.current_theme = "System"
         
-        # Initialize nutrient predictor
         self.nutrient_predictor = None
         if create_nutrient_predictor is not None:
             try:
@@ -59,7 +56,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
         main_layout = QtWidgets.QVBoxLayout(central)
 
-        # Top bar is now empty, all controls moved to menu
         top_bar = QtWidgets.QHBoxLayout()
         top_bar.addStretch(1)
         main_layout.addLayout(top_bar)
@@ -68,11 +64,9 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setOrientation(QtCore.Qt.Orientation.Horizontal)
         main_layout.addWidget(splitter)
 
-        # Left side
         left_panel = QtWidgets.QWidget()
         left_layout = QtWidgets.QVBoxLayout(left_panel)
         self.feeds = FeedsGroup()
-        # Make feeds group expand
         self.feeds.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         left_layout.addWidget(self.feeds)
         # Подписываемся на изменения кормов
@@ -81,7 +75,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._suppress_feed_change = False
         self._feeds_prev_values: dict[tuple[int, int], str] = {}
         self._connect_feeds_signals()
-        # Summary block under feeds
         self.summary = SummaryPanel()
         self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         left_layout.addWidget(self.summary)
@@ -92,11 +85,9 @@ class MainWindow(QtWidgets.QMainWindow):
         # Активируем кнопку если предсказатель нутриентов доступен
         if self.nutrient_predictor is not None:
             self.summary.calculate_nutrients_btn.setEnabled(True)
-        # Stretch factors so both reach the bottom area elegantly
         left_layout.setStretch(0, 5)
         left_layout.setStretch(1, 3)
 
-        # Right side as tabs
         right_panel = QtWidgets.QWidget()
         right_layout = QtWidgets.QVBoxLayout(right_panel)
         header_label = QtWidgets.QLabel("Прогнозные значения ЖК")
@@ -135,21 +126,21 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Расширенный список ЖК (плейсхолдеры целевых диапазонов и прогнозов — будут уточнены)
         acids = [
-            ("Капроновая", "C6:0", 0.1, 0.8, 0.5),
-            ("Каприловая", "C8:0", 0.1, 1.0, 0.6),
-            ("Каприновая", "C10:0", 0.2, 1.5, 0.9),
-            ("Деценовая", "C10:1", 0.1, 1.2, 0.7),
-            ("Лауриновая", "C12:0", 0.2, 1.8, 1.1),
-            ("Миристиновая", "C14:0", 6.0, 12.0, 9.0),
-            ("Миристолеиновая", "C14:1", 0.5, 2.0, 1.1),
-            ("Пальмитиновая", "C16:0", 20.0, 35.0, 28.0),
-            ("Пальмитолеиновая", "C16:1", 1.0, 4.0, 2.5),
-            ("Стеариновая", "C18:0", 5.0, 15.0, 9.0),
-            ("Олеиновая", "C18:1", 15.0, 35.0, 24.0),
-            ("Линолевая", "C18:2", 0.5, 3.0, 1.8),
-            ("Линоленовая", "C18:3", 0.2, 1.5, 0.7),
-            ("Арахиновая", "C20:0", 0.1, 1.0, 0.4),
-            ("Бегеновая", "C22:0", 0.1, 0.8, 0.3),
+            ("Масляная", "C4:0", 2.4, 4.2, 3.2),
+            ("Капроновая", "C6:0", 1.5, 3.0, 0.5),
+            ("Каприловая", "C8:0", 1.0, 2.0, 0.6),
+            ("Каприновая", "C10:0", 2.0, 3.8, 0.9),
+            ("Деценовая", "C10:1", 0.2, 0.4, 0.7),
+            ("Лауриновая", "C12:0", 2.0, 4.4, 1.1),
+            ("Миристиновая", "C14:0", 8.0, 13.0, 9.0),
+            ("Миристолеиновая", "C14:1", 0.6, 1.5, 1.1),
+            ("Пальмитиновая", "C16:0", 21.0, 32.0, 28.0),
+            ("Пальмитолеиновая", "C16:1", 1.3, 2.4, 2.5),
+            ("Стеариновая", "C18:0", 8.0, 13.5, 9.0),
+            ("Олеиновая", "C18:1", 20.0, 28.0, 24.0),
+            ("Линолевая", "C18:2", 2.2, 5.0, 1.8),
+            ("Линоленовая", "C18:3", 0.0, 1.5, 0.7),
+            ("Арахиновая", "C20:0", 0.0, 0.3, 0.4),
         ]
         # Сохраняем, чтобы открыть детали по кнопке i
         self.acids_rows = acids
@@ -179,6 +170,24 @@ class MainWindow(QtWidgets.QMainWindow):
 
         tab_table_layout.addWidget(self.metrics_table)
 
+        # кнопка «Рекомендации» внизу таблицы ЖК
+        rec_btn_row = QtWidgets.QHBoxLayout()
+        rec_btn_row.addStretch(1)
+        self.recommendations_btn = QtWidgets.QPushButton("Рекомендации")
+        self.recommendations_btn.setMinimumHeight(48)
+        self.recommendations_btn.setStyleSheet(
+            """
+            QPushButton { background-color: #6c757d; color: #ffffff; border: 0px; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 16px; }
+            QPushButton:hover { background-color: #5a6268; }
+            QPushButton:pressed { background-color: #545b62; }
+            QPushButton:disabled { background-color: #bdbdbd; color: #666666; }
+            """
+        )
+        self.recommendations_btn.clicked.connect(self._on_recommendations_clicked)
+        rec_btn_row.addWidget(self.recommendations_btn)
+        rec_btn_row.addStretch(1)
+        tab_table_layout.addLayout(rec_btn_row)
+
         # Убрали встроенный блок детализации — детали открываются отдельным диалогом по кнопке i
 
         self.right_tabs.addTab(tab_table, "ЖК")
@@ -191,11 +200,38 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setStretchFactor(1, 1)
 
 
-        # Technical output table hidden (demo)
         self.output_table = QtWidgets.QTableWidget()
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
         self.calculate_btn.clicked.connect(self._on_calculate_clicked)
+
+    def _on_recommendations_clicked(self) -> None:
+        # Открываем диалог корреляций для выбранной ЖК
+        try:
+            if correlations is None:
+                QtWidgets.QMessageBox.warning(self, "Рекомендации", "Модуль correlations недоступен.")
+                return
+            row = self.metrics_table.currentRow()
+            if row < 0:
+                # если не выбрано, возьмём первую строку
+                row = 0
+            if not hasattr(self, "acids_rows") or row >= len(self.acids_rows):
+                return
+            rus_name, code, target_low, target_high, predicted = self.acids_rows[row]
+            # Получаем топ корреляций по выбранной кислоте
+            try:
+                corr = correlations.findCorrelationNutAcids(rus_name, numOfOutputs=5)
+            except Exception as e:
+                QtWidgets.QMessageBox.warning(self, "Рекомендации", f"Не удалось вычислить корреляции: {e}")
+                return
+            dlg = CorrelationDialog(acid_code=code, acid_name=rus_name, corr_data=corr, parent=self)
+            dlg.exec()
+        except Exception as e:
+            try:
+                import traceback; traceback.print_exc()
+            except Exception:
+                pass
+            QtWidgets.QMessageBox.warning(self, "Рекомендации", f"Ошибка при формировании рекомендаций: {e}")
 
     def _connect_feeds_signals(self) -> None:
         # Подключаемся к изменениям таблицы кормов, если она доступна
@@ -331,6 +367,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Активируем кнопку "Рассчитать" при реальном изменении
                 self.summary.calculate_nutrients_btn.setEnabled(True)
                 
+                # Обновляем заголовок над таблицей кормов, если пользователь ещё не переименовал вручную
+                try:
+                    if hasattr(self.feeds, 'mark_user_modified'):
+                        self.feeds.mark_user_modified()
+                except Exception:
+                    pass
+
                 # Пересчитываем нутриенты при изменении рациона
                 # Используем QTimer для отложенного пересчета, чтобы избежать множественных вызовов
                 if not hasattr(self, '_nutrient_recalc_timer'):
@@ -376,6 +419,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Обновляем панель сводного анализа
                 self._update_summary_with_nutrients(nutrients)
                 print("Нутриенты пересчитаны и обновлены в интерфейсе")
+                # После успешного пересчёта активируем кнопку «Консенсус прогноз»
+                try:
+                    self.calculate_btn.setEnabled(True)
+                except Exception:
+                    pass
             else:
                 print("Не удалось пересчитать нутриенты")
                 
@@ -508,7 +556,7 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             updated_count = 0
             for row in range(table.rowCount()):
-                item = table.item(row, 0)  # Первая колонка с названием нутриента
+                item = table.item(row, 0) # Первая колонка с названием нутриента
                 if item is None:
                     continue
                 
@@ -558,14 +606,14 @@ class MainWindow(QtWidgets.QMainWindow):
             original_bg = item.background()
             
             # Устанавливаем временный цвет выделения
-            highlight_color = QtGui.QBrush(QtGui.QColor(255, 255, 0, 100))  # Желтый с прозрачностью
+            highlight_color = QtGui.QBrush(QtGui.QColor(255, 255, 0, 100)) # Желтый с прозрачностью
             item.setBackground(highlight_color)
             
             # Создаем таймер для восстановления цвета
             timer = QtCore.QTimer()
             timer.setSingleShot(True)
             timer.timeout.connect(lambda: self._restore_cell_color(table, row, col, original_bg))
-            timer.start(2000)  # 2 секунды
+            timer.start(2000) # 2 секунды
             
             # Сохраняем таймер, чтобы он не был удален сборщиком мусора
             if not hasattr(self, '_highlight_timers'):
@@ -695,7 +743,7 @@ class MainWindow(QtWidgets.QMainWindow):
         values: list[float] = []
         last_action_col = max(0, table.columnCount() - 1)
         for r in range(data_rows):
-            for c in range(1, last_action_col):  # пропускаем столбец названия (0)
+            for c in range(1, last_action_col): # пропускаем столбец названия (0)
                 item = table.item(r, c)
                 txt = item.text() if item else ""
                 try:
@@ -721,6 +769,7 @@ class MainWindow(QtWidgets.QMainWindow):
             paths = dlg.selectedFiles()
             if paths:
                 file_path = paths[0]
+                base_name = QtCore.QFileInfo(file_path).fileName()
                 rows: list[list[str]] | None = None
                 excel_path = None
                 
@@ -734,7 +783,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             # Загружаем данные кормов с оригинальными колонками
                             if parsed_data.get('food_data'):
                                 food_data = parsed_data['food_data']
-                                self._load_feeds_with_original_structure(food_data)
+                                self._load_feeds_with_original_structure(food_data, base_name)
                             
                             # Загружаем данные сводного анализа с оригинальными колонками
                             if parsed_data.get('params_data'):
@@ -777,10 +826,9 @@ class MainWindow(QtWidgets.QMainWindow):
                                         continue
                                     rows.append([str(col), str(val), "", "", "", "", ""])
                         elif hasattr(parserFunc, 'parse_feeds_table'):
-                            headers, rows = parserFunc.parse_feeds_table(file_path)  # type: ignore[attr-defined]
+                            headers, rows = parserFunc.parse_feeds_table(file_path)
                             if headers and hasattr(self.feeds, 'load_dynamic'):
                                 # Динамическая загрузка с заголовками и подписью файла
-                                base_name = QtCore.QFileInfo(file_path).fileName()
                                 self.feeds.load_dynamic(headers=headers, rows=rows or [], source_name=base_name)
                                 self._set_metrics_grayed(True)
                                 self.consensus_dirty = True
@@ -793,11 +841,11 @@ class MainWindow(QtWidgets.QMainWindow):
                                 print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                                 return
                         elif hasattr(parserFunc, 'parse_feeds_rows') and not rows:
-                            rows = parserFunc.parse_feeds_rows(file_path)  # type: ignore[attr-defined]
+                            rows = parserFunc.parse_feeds_rows(file_path)
                         else:
                             # Старый путь совместимости через parseFile
                             import pandas as pd
-                            food_df, _, _ = parserFunc.parseFile(file_path, pd.DataFrame(), pd.DataFrame(), pd.DataFrame())  # type: ignore[attr-defined]
+                            food_df, _, _ = parserFunc.parseFile(file_path, pd.DataFrame(), pd.DataFrame(), pd.DataFrame())
                             if not food_df.empty:
                                 rows = []
                                 last_row = food_df.tail(1).iloc[0]
@@ -807,7 +855,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                     val = last_row[col]
                                     if pd.isna(val):
                                         continue
-                                    rows.append([str(col), str(val), "", "", "", "", ""])  # заполняем только название и одно значение
+                                    rows.append([str(col), str(val), "", "", "", "", ""]) # заполняем только название и одно значение
                     except Exception as e:
                         QtWidgets.QMessageBox.warning(self, "Парсер", f"Ошибка парсинга файла:\n{e}")
                 
@@ -818,6 +866,14 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Полностью заменить таблицу кормов (без динамических заголовков)
                 if hasattr(self.feeds, "load_from_rows"):
                     self.feeds.load_from_rows(rows)
+                # Устанавливаем подпись файла над таблицей
+                try:
+                    if hasattr(self.feeds, 'set_source_name'):
+                        self.feeds.set_source_name(base_name)
+                    elif hasattr(self.feeds, 'file_label'):
+                        self.feeds.file_label.setText(base_name)
+                except Exception:
+                    pass
                 # помечаем результат как «требует пересчёта» и «серим» ЖК
                 self._set_metrics_grayed(True)
                 self.consensus_dirty = True
@@ -832,7 +888,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Excel файл создан, но не показываем диалог
 
 
-    def _load_feeds_with_original_structure(self, food_data: dict):
+    def _load_feeds_with_original_structure(self, food_data: dict, source_name: str | None = None):
         """Загружает данные кормов с оригинальными колонками из PDF"""
         try:
             headers = food_data['headers']
@@ -869,10 +925,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.feeds._ensure_adder_row()
                 
                 # Обновляем подпись файла
-                if hasattr(self.feeds, 'file_label'):
-                    # Получаем имя файла без пути
-                    file_name = os.path.basename(file_path)
-                    self.feeds.file_label.setText(file_name)
+                if hasattr(self.feeds, 'file_label') and source_name:
+                    self.feeds.file_label.setText(source_name)
                     
         except Exception as e:
             print(f"Ошибка при загрузке кормов с оригинальной структурой: {e}")
@@ -937,7 +991,6 @@ class MainWindow(QtWidgets.QMainWindow):
         """Create the menu bar with File and View menus"""
         menubar = self.menuBar()
         
-        # Make menu bar larger
         menubar.setStyleSheet("""
             QMenuBar {
                 background-color: #f0f0f0;
@@ -974,10 +1027,8 @@ class MainWindow(QtWidgets.QMainWindow):
             }
         """)
         
-        # File menu
         file_menu = menubar.addMenu("File")
         
-        # Load ration action
         load_action = QtGui.QAction("Загрузить рацион", self)
         load_action.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_DialogOpenButton))
         load_action.setShortcut("Ctrl+O")
@@ -986,19 +1037,15 @@ class MainWindow(QtWidgets.QMainWindow):
         
         file_menu.addSeparator()
         
-        # Exit action
         exit_action = QtGui.QAction("Выход", self)
         exit_action.setShortcut("Ctrl+Q")
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
         
-        # View menu
         view_menu = menubar.addMenu("View")
         
-        # Theme submenu
         theme_menu = view_menu.addMenu("Theme")
         
-        # Theme actions
         self.theme_group = QtGui.QActionGroup(self)
         
         system_action = QtGui.QAction("System", self)
@@ -1033,7 +1080,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def calculate_parameters(self):
         numbers = [random.random() * 100 for _ in range(17)]
-        # Update placeholders for new sections
         self.summary.populate_demo()
 
     def _colored_dot(self, color_name: str) -> QtWidgets.QLabel:
@@ -1046,10 +1092,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _status_to_color(self, status: str) -> str:
         if status == "positive":
-            return "#2e7d32"  # green
+            return "#28a745"  # green
         if status == "negative":
-            return "#c62828"  # red
-        return "#f9a825"      # amber
+            return "#dc3545"  # red
+        if status == "warning":
+            return "#ffc107"  # yellow
+        return "#6c757d"  # neutral gray
 
     def _make_value_cell(self, value: float | int | str, status: str = "neutral") -> QtWidgets.QWidget:
         w = QtWidgets.QWidget()
@@ -1105,8 +1153,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 rect = self.rect().adjusted(6, 4, -6, -4)
 
                 # Фон трека
-                track_brush = QtGui.QBrush(QtGui.QColor("#f0f0f0"))
-                pen = QtGui.QPen(QtGui.QColor("#cccccc"))
+                track_brush = QtGui.QBrush(QtGui.QColor("#eeeeee"))
+                pen = QtGui.QPen(QtGui.QColor("#cfcfcf"))
                 pen.setWidth(1)
                 painter.setPen(pen)
                 painter.setBrush(track_brush)
@@ -1124,7 +1172,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 painter.drawRoundedRect(fill_rect, radius, radius)
 
                 # Подпись ПЗ у правого края бара
-                painter.setPen(QtGui.QColor("#222"))
+                painter.setPen(QtGui.QColor("#222222"))
                 text_pz = f"ПЗ: {self.predicted:.1f}"
                 text_rect = QtCore.QRectF(rect.left() + 4, rect.top(), rect.width() - 8, rect.height())
                 painter.drawText(text_rect, int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), text_pz)
@@ -1167,15 +1215,15 @@ class MainWindow(QtWidgets.QMainWindow):
             def _score_color(self, x: float) -> QtGui.QColor:
                 # Зеленый в диапазоне, иначе плавный переход к красному
                 if self.low <= x <= self.high:
-                    return QtGui.QColor("#2e7d32")
+                    return QtGui.QColor("#28a745")
                 # расстояние до ближайшей границы
                 dist = self.low - x if x < self.low else x - self.high
                 # нормируем по ширине диапазона (чем дальше, тем краснее)
                 width = max(1e-6, self.high - self.low)
                 t = min(1.0, dist / (0.75 * width))
                 # интерполяция между янтарным и красным
-                amber = QtGui.QColor("#f9a825")
-                red = QtGui.QColor("#c62828")
+                amber = QtGui.QColor("#ffc107")
+                red = QtGui.QColor("#dc3545")
                 r = int(amber.red() + t * (red.red() - amber.red()))
                 g = int(amber.green() + t * (red.green() - amber.green()))
                 b = int(amber.blue() + t * (red.blue() - amber.blue()))
@@ -1187,7 +1235,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 rect = self.rect().adjusted(6, 4, -6, -4)
 
                 # Трек
-                painter.setPen(QtGui.QPen(QtGui.QColor("#cccccc"), 1))
+                painter.setPen(QtGui.QPen(QtGui.QColor("#bdbdbd")))
                 painter.setBrush(QtGui.QBrush(QtGui.QColor("#f5f5f5")))
                 radius = rect.height() / 2
                 painter.drawRoundedRect(rect, radius, radius)
@@ -1217,7 +1265,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 painter.drawLine(int(x_high), int(rect.top()), int(x_high), int(rect.bottom()))
 
                 # Текст ПЗ у правого края бара
-                painter.setPen(QtGui.QColor("#222"))
+                painter.setPen(QtGui.QColor("#222222"))
                 painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.1f}")
 
                 painter.end()
@@ -1233,7 +1281,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rows = []
         table = self.feeds.table
         total_rows = table.rowCount()
-        data_rows = max(0, total_rows - 1)  # exclude adder row
+        data_rows = max(0, total_rows - 1)
         for r in range(data_rows):
             row_values = []
             for c in range(7):
@@ -1252,7 +1300,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 row_values.append(item.text() if item else "")
             rows.append(row_values)
         return rows
-
 
 
 class AcidDetailDialog(QtWidgets.QDialog):
@@ -1299,7 +1346,7 @@ class AcidDetailDialog(QtWidgets.QDialog):
         rec_title.setStyleSheet("font-weight:700; margin-top:6px;")
         v.addWidget(rec_title)
         rec_list = QtWidgets.QListWidget()
-        rec_list.setStyleSheet("QListWidget{border:1px solid #ddd; border-radius:6px;}")
+        rec_list.setStyleSheet("QListWidget{border:1px solid #ced4da; background:#ffffff; padding:4px;}")
         for tip in self._get_recommendations(code, predicted, target_low, target_high):
             item = QtWidgets.QListWidgetItem(f"• {tip}")
             rec_list.addItem(item)
@@ -1319,10 +1366,10 @@ class AcidDetailDialog(QtWidgets.QDialog):
 
     def _calc_status(self, x: float, low: float, high: float) -> tuple[str, str]:
         if low <= x <= high:
-            return ("в норме", "#2e7d32")
+            return ("в норме", "#28a745")
         if x < low:
-            return ("ниже", "#f9a825")
-        return ("выше", "#c62828")
+            return ("ниже", "#ffc107")
+        return ("выше", "#dc3545")
 
     def _get_acid_info_text(self, code: str, rus_name: str) -> str:
         # Краткие описания по основным кислотам
@@ -1345,7 +1392,7 @@ class AcidDetailDialog(QtWidgets.QDialog):
                 "Добавить источники ненасыщенных жирных кислот (масличные, жмыхи) при необходимости.",
                 "Проверить фактическое потребление СВ и структуру НДК (эффективная клетчатка).",
             ])
-        else:  # x > high
+        else:
             recs.extend([
                 "Снизить долю добавленных жиров или заменить часть на инертные/защищённые формы.",
                 "Сбалансировать крахмал и НДК для стабилизации брожения в рубце.",
@@ -1359,6 +1406,62 @@ class AcidDetailDialog(QtWidgets.QDialog):
         if code == "C18:1" and x < low:
             recs.append("Источник олеина: рапсовый жмых/масло в защищённой форме.")
         return recs[:5]
+
+
+class CorrelationDialog(QtWidgets.QDialog):
+    def __init__(self, *, acid_code: str, acid_name: str, corr_data, parent: QtWidgets.QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Корреляции — {acid_code} ({acid_name})")
+        self.resize(560, 380)
+
+        v = QtWidgets.QVBoxLayout(self)
+        title = QtWidgets.QLabel(f"Связанные нутриенты для {acid_code} ({acid_name})")
+        title.setStyleSheet("font-size: 16px; font-weight: 800;")
+        v.addWidget(title)
+
+        grid = QtWidgets.QGridLayout()
+        v.addLayout(grid)
+
+        pos_label = QtWidgets.QLabel("Наиболее положительные корреляции")
+        pos_label.setStyleSheet("font-weight:700;")
+        neg_label = QtWidgets.QLabel("Наиболее отрицательные корреляции")
+        neg_label.setStyleSheet("font-weight:700;")
+        grid.addWidget(pos_label, 0, 0)
+        grid.addWidget(neg_label, 0, 1)
+
+        pos_list = QtWidgets.QListWidget()
+        neg_list = QtWidgets.QListWidget()
+
+        try:
+            pos = getattr(corr_data, 'get', lambda k, d=None: None)('posCorr') or corr_data['posCorr']
+            neg = getattr(corr_data, 'get', lambda k, d=None: None)('negCorr') or corr_data['negCorr']
+        except Exception:
+            pos = []
+            neg = []
+
+        # corr_data['posCorr'] и ['negCorr'] — это pandas Series; приведем к списку пар
+        try:
+            for name, value in pos.items():
+                pos_list.addItem(f"{name}: {float(value):+.3f}")
+        except Exception:
+            pass
+        try:
+            for name, value in neg.items():
+                neg_list.addItem(f"{name}: {float(value):+.3f}")
+        except Exception:
+            pass
+
+        grid.addWidget(pos_list, 1, 0)
+        grid.addWidget(neg_list, 1, 1)
+
+        note = QtWidgets.QLabel("Данные основаны на исторических корреляциях (таблицы из dataAcids). Используйте как ориентир для корректировок нутриентов.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#555555; font-size:12px;")
+        v.addWidget(note)
+
+        btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok)
+        btns.accepted.connect(self.accept)
+        v.addWidget(btns)
 
 def main():
     app = QtWidgets.QApplication(sys.argv)

@@ -1,6 +1,3 @@
-"""
-Environment Group widget for the application.
-"""
 
 from PySide6 import QtWidgets
 

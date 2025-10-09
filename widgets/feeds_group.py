@@ -1,6 +1,3 @@
-"""
-Feeds Group widget for the application.
-"""
 
 from PySide6 import QtWidgets, QtCore
 import os
@@ -10,18 +7,30 @@ import xlsxwriter
 import tempfile
 
 
+class ClickableLabel(QtWidgets.QLabel):
+    clicked = QtCore.Signal()
+    def mousePressEvent(self, event):
+        try:
+            self.clicked.emit()
+        finally:
+            super().mousePressEvent(event)
+
+
 class FeedsGroup(QtWidgets.QGroupBox):
     def __init__(self, parent=None):
         super().__init__("Корма", parent)
         vbox = QtWidgets.QVBoxLayout(self)
-        # default styling for group box
         self.setStyleSheet("")
         self._all_ingredients: list[str] = []
         self._load_all_ingredients()
+        self._label_user_overridden: bool = False
 
         controls = QtWidgets.QHBoxLayout()
-        self.file_label = QtWidgets.QLabel("")
-        self.file_label.setStyleSheet("color:#222; font-weight: bold; font-size: 18px; margin: 4px 0px;")
+        self.file_label = QtWidgets.QLineEdit("")
+        self.file_label.setFrame(False)
+        self.file_label.setStyleSheet("color:#111111; font-weight:800; font-size:18px;")
+        self.file_label.setPlaceholderText("")
+        self.file_label.textEdited.connect(lambda _t: setattr(self, "_label_user_overridden", True))
         controls.addWidget(self.file_label, 1)
         self.remove_all_btn = QtWidgets.QPushButton("Отчет в Excel")
         self.remove_all_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_FileDialogDetailedView))
@@ -36,16 +45,13 @@ class FeedsGroup(QtWidgets.QGroupBox):
         controls.addWidget(self.remove_all_btn)
         vbox.addLayout(controls)
 
-        # Add an extra column for row actions (+/-)
         self.table = QtWidgets.QTableWidget(0, 8)
         self.table.setStyleSheet("")
         self._set_default_headers()
         vbox.addWidget(self.table)
 
-        # Wire actions
         self.remove_all_btn.clicked.connect(self._create_excel_report)
 
-        # Populate with demo rows
         self._add_demo_rows()
         self._ensure_adder_row()
 
@@ -77,11 +83,9 @@ class FeedsGroup(QtWidgets.QGroupBox):
     def _insert_data_row(self, values: list[str]):
         r = self.table.rowCount()
         self.table.insertRow(r)
-        # Fill data columns up to last action column
         last_action_col = max(0, self.table.columnCount() - 1)
         for c, val in enumerate(values[:last_action_col]):
             self.table.setItem(r, c, QtWidgets.QTableWidgetItem(val))
-        # Add delete button in actions column (last)
         del_btn = QtWidgets.QToolButton()
         del_btn.setText("-")
         del_btn.setToolTip("Удалить строку")
@@ -100,8 +104,6 @@ class FeedsGroup(QtWidgets.QGroupBox):
             self._insert_data_row(list(row))
         
     def _ensure_adder_row(self):
-        # Remove existing adder row if present (identified by empty cells and a '+')
-        # Ensure the last row is the adder row with a plus button.
         r = self.table.rowCount()
         adder_row = r
         self.table.insertRow(adder_row)
@@ -112,14 +114,15 @@ class FeedsGroup(QtWidgets.QGroupBox):
         plus_btn.clicked.connect(self._on_add_clicked)
         last_action_col = max(0, self.table.columnCount() - 1)
         self.table.setCellWidget(adder_row, last_action_col, plus_btn)
-        # Make adder row read-only/empty in data columns
         for c in range(last_action_col):
             item = QtWidgets.QTableWidgetItem("")
-            item.setFlags(QtCore.Qt.ItemIsEnabled)  # not editable/selectable
+            item.setFlags(QtCore.Qt.ItemIsEnabled)
             self.table.setItem(adder_row, c, item)
 
+    def _on_label_clicked(self):
+        self.file_label.setFocus()
+
     def _normalize_action_buttons(self):
-        # Rebuild delete buttons for all data rows (exclude last adder row)
         total = self.table.rowCount()
         last_action_col = max(0, self.table.columnCount() - 1)
         for r in range(total - 1):
@@ -132,17 +135,14 @@ class FeedsGroup(QtWidgets.QGroupBox):
 
     def _delete_row_by_button(self):
         sender = self.sender()
-        # Find the row containing this button
         last_action_col = max(0, self.table.columnCount() - 1)
         for r in range(self.table.rowCount()):
             if self.table.cellWidget(r, last_action_col) is sender:
                 self.table.removeRow(r)
                 break
-        # Ensure adder row exists at the bottom
         if self.table.rowCount() == 0 or self.table.cellWidget(self.table.rowCount() - 1, last_action_col) is None or getattr(self.table.cellWidget(self.table.rowCount() - 1, last_action_col), 'text', lambda: '')() != '+':
             self._ensure_adder_row()
         else:
-            # When a row is deleted, rebuild buttons to ensure they still work
             self._normalize_action_buttons()
 
     # Полная замена данных в таблице
@@ -184,12 +184,23 @@ class FeedsGroup(QtWidgets.QGroupBox):
                 cells.append("")
             self._insert_data_row(cells)
         self._ensure_adder_row()
-        # Показать имя файла над таблицей
+        # Показать имя файла над таблицей и сбросить пользовательское переименование
         if isinstance(source_name, str):
             self.file_label.setText(source_name)
+            self._label_user_overridden = False
+
+    def set_source_name(self, name: str):
+        self.file_label.setText(str(name))
+        self._label_user_overridden = False
+
+    def mark_user_modified(self):
+        # Если пользователь уже вручную переименовал — ничего не делаем
+        if self._label_user_overridden:
+            return
+        if self.file_label.text().strip() != "пользовательский рацион":
+            self.file_label.setText("пользовательский рацион")
 
     def _on_add_clicked(self):
-        # Insert new data row before the last (adder) row
         insert_at = max(0, self.table.rowCount() - 1)
         self.table.insertRow(insert_at)
         last_action_col = max(0, self.table.columnCount() - 1)
@@ -203,7 +214,6 @@ class FeedsGroup(QtWidgets.QGroupBox):
             self.table.removeRow(insert_at)
             return
         self.table.setItem(insert_at, 0, QtWidgets.QTableWidgetItem(name))
-        # Move the plus row to remain the last row (already last); just rebuild delete buttons
         self._normalize_action_buttons()
 
     def _load_all_ingredients(self) -> None:
@@ -261,7 +271,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
             feeds_headers = []
             
             # Получаем заголовки таблицы кормов
-            for col in range(self.table.columnCount() - 1):  # исключаем последний столбец с кнопками
+            for col in range(self.table.columnCount() - 1): # исключаем последний столбец с кнопками
                 header_item = self.table.horizontalHeaderItem(col)
                 feeds_headers.append(header_item.text() if header_item else f"Колонка {col}")
             
@@ -366,9 +376,9 @@ class FeedsGroup(QtWidgets.QGroupBox):
             # Обрабатываем нажатие кнопки
             if msg.clickedButton() == open_btn:
                 try:
-                    if os.name == 'nt':  # Windows
+                    if os.name == 'nt':
                         os.startfile(excel_path)
-                    else:  # macOS и Linux
+                    else: # macOS и Linux
                         import subprocess
                         subprocess.run(['open', excel_path] if os.name == 'posix' and sys.platform == 'darwin' else ['xdg-open', excel_path])
                 except Exception as e:
@@ -391,7 +401,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
                 summary_data.append(["Источник данных:", "Ручной ввод"])
             
             summary_data.append(["Дата создания отчета:", pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")])
-            summary_data.append(["", ""])  # Пустая строка
+            summary_data.append(["", ""]) # Пустая строка
             
             # Добавляем общую информацию о рационе
             total_feeds = len(feeds_df)
@@ -417,7 +427,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
             except Exception:
                 pass
             
-            summary_data.append(["", ""])  # Пустая строка
+            summary_data.append(["", ""]) # Пустая строка
             
             # Добавляем список кормов
             summary_data.append(["Список кормов:", ""])
