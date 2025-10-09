@@ -136,21 +136,21 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Расширенный список ЖК (плейсхолдеры целевых диапазонов и прогнозов — будут уточнены)
         acids = [
-            ("Капроновая", "C6:0", 0.1, 0.8, 0.5),
-            ("Каприловая", "C8:0", 0.1, 1.0, 0.6),
-            ("Каприновая", "C10:0", 0.2, 1.5, 0.9),
-            ("Деценовая", "C10:1", 0.1, 1.2, 0.7),
-            ("Лауриновая", "C12:0", 0.2, 1.8, 1.1),
-            ("Миристиновая", "C14:0", 6.0, 12.0, 9.0),
-            ("Миристолеиновая", "C14:1", 0.5, 2.0, 1.1),
-            ("Пальмитиновая", "C16:0", 20.0, 35.0, 28.0),
-            ("Пальмитолеиновая", "C16:1", 1.0, 4.0, 2.5),
-            ("Стеариновая", "C18:0", 5.0, 15.0, 9.0),
-            ("Олеиновая", "C18:1", 15.0, 35.0, 24.0),
-            ("Линолевая", "C18:2", 0.5, 3.0, 1.8),
-            ("Линоленовая", "C18:3", 0.2, 1.5, 0.7),
-            ("Арахиновая", "C20:0", 0.1, 1.0, 0.4),
-            ("Бегеновая", "C22:0", 0.1, 0.8, 0.3),
+            ("Масляная", "C4:0", 2.4, 4.2, 0.3),
+            ("Капроновая", "C6:0", 1.5, 3.0, 0.5),
+            ("Каприловая", "C8:0", 1.0, 2.0, 0.6),
+            ("Каприновая", "C10:0", 2.0, 3.8, 0.9),
+            ("Деценовая", "C10:1", 0.2, 0.4, 0.7),
+            ("Лауриновая", "C12:0", 2.0, 4.4, 1.1),
+            ("Миристиновая", "C14:0", 8.0, 13.0, 9.0),
+            ("Миристолеиновая", "C14:1", 0.6, 1.5, 1.1),
+            ("Пальмитиновая", "C16:0", 21.0, 32.0, 28.0),
+            ("Пальмитолеиновая", "C16:1", 1.3, 2.4, 2.5),
+            ("Стеариновая", "C18:0", 8.0, 13.5, 9.0),
+            ("Олеиновая", "C18:1", 20.0, 28.0, 24.0),
+            ("Линолевая", "C18:2", 2.2, 5.0, 1.8),
+            ("Линоленовая", "C18:3", 0.0, 1.5, 0.7),
+            ("Арахиновая", "C20:0", 0.0, 1.3, 0.4)
         ]
         # Сохраняем, чтобы открыть детали по кнопке i
         self.acids_rows = acids
@@ -633,37 +633,60 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _on_calculate_clicked(self) -> None:
         # Пересчет и восстановление цветов
+        print("=== НАЧАЛО РАСЧЕТА КОНСЕНСУС ПРОГНОЗ ===")
         try:
+            print("Пытаемся вызвать ml3.py для предсказания...")
             self._predict_and_update_metrics()
-        except Exception:
+            print("✓ ml3.py успешно выполнил предсказания")
+        except Exception as e:
+            print(f"✗ Ошибка при вызове ml3.py: {e}")
+            print("Переходим к демо-режиму...")
             # fallback к демо-поведенческому методу
             self.calculate_parameters()
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
         # Деактивируем кнопку после выполнения расчета
         self.calculate_btn.setEnabled(False)
+        print("=== КОНЕЦ РАСЧЕТА КОНСЕНСУС ПРОГНОЗ ===\n")
 
     def _predict_and_update_metrics(self) -> None:
         """Запуск ML-предсказаний и обновление таблицы ЖК."""
+        print("  Начало _predict_and_update_metrics()")
         if ml3 is None:
+            print("  ✗ ml3 module is None - check import")
             raise RuntimeError("Модуль ml3 не найден")
-        # Сформировать признаки из таблицы кормов
-        X = self._build_features_from_feeds()
+        print("  ✓ ml3 module is available")
+        
+        # Сформировать признаки из таблицы нутриентов
+        print("  Собираем данные нутриентов...")
+        X = self._build_features_from_nutrients()
+        
         # Если нет данных — используем демо
         if X is None:
+            print("  ✗ Нет данных нутриентов для предсказания")
             raise RuntimeError("Нет данных для предсказания")
+        print(f"  ✓ Данные собраны: {X.shape}")
+        print(f"  Колонки: {list(X.columns)}")
+        
         # Для каждой кислоты вызываем модель и обновляем строку
         errors: list[str] = []
+        successful_predictions = 0
+        
         for r, (rus_name, code, target_low, target_high, _predicted_old) in enumerate(self.acids_rows):
             try:
                 # Имена файлов моделей соответствуют русскому названию кислоты
                 model_key = str(rus_name)
+                print(f"  Вызываем ml3.processAcid для кислоты: {rus_name}")
                 y = ml3.processAcid(X, model_key)
                 # processAcid возвращает массив предсказаний; берем первый
                 pred_val = float(np.asarray(y).ravel()[0])
+                print(f"  ✓ Предсказание для {rus_name}: {pred_val}")
+                successful_predictions += 1
             except Exception as ex:
                 pred_val = _predicted_old
                 errors.append(f"{rus_name}: {ex}")
+                print(f"  ✗ Ошибка предсказания для {rus_name}: {ex}")
+            
             # Обновляем данные и ячейку с баром
             self.acids_rows[r] = (rus_name, code, target_low, target_high, pred_val)
             band = max(0.1, (target_high - target_low))
@@ -678,7 +701,104 @@ class MainWindow(QtWidgets.QMainWindow):
                     max_value=dynamic_max,
                 ),
             )
+        
         # Ошибки предсказания не показываем пользователю
+        print(f"  Итог: {successful_predictions} успешных предсказаний, {len(errors)} ошибок")
+        if errors:
+            print(f"  Ошибки предсказания: {errors}")
+
+    def _build_features_from_nutrients(self) -> pd.DataFrame | None:
+        """Строит одну строку признаков из таблицы нутриентов для ml3.py.
+        
+        Извлекает значения нутриентов из таблицы сводного анализа и преобразует
+        их в формат, ожидаемый ml3.py (27 колонок).
+        
+        Returns:
+            pd.DataFrame | None: DataFrame с 27 колонками для ml3.py или None при ошибке
+        """
+        try:
+            # Получаем таблицу сводного анализа
+            if not hasattr(self.summary, 'table_summary'):
+                print("  ✗ Таблица сводного анализа не найдена")
+                return None
+            
+            table = self.summary.table_summary
+            if table.rowCount() == 0:
+                print("  ✗ Таблица сводного анализа пустая")
+                return None
+            
+            # Ожидаемые колонки ml3.py
+            ml3_columns = [
+                'CHO C uNDF', 'Ca', 'Cl', 'K', 'Mg', 'Na', 'P', 'S', 'aNDFom',
+                'aNDFom фуража', 'peNDF', 'Зола', 'КДК', 'Концентрат', 'Крахмал',
+                'НВУ', 'НСУ', 'ОЖК', 'ОЭ', 'ПНР 3x Уровень 1', 'Растворимая',
+                'Растворимая клетчатка', 'СЖ', 'СП', 'Сахар (ВРУ)', 'Сол. КП', 'Фураж'
+            ]
+            
+            # Собираем значения нутриентов из таблицы
+            nutrient_values = {}
+            
+            for row in range(table.rowCount()):
+                # Первая колонка содержит название нутриента
+                nutrient_item = table.item(row, 0)
+                if nutrient_item is None:
+                    continue
+                    
+                nutrient_name = nutrient_item.text().strip()
+                
+                # Четвертая колонка содержит значение нутриента
+                value_item = table.item(row, 3)
+                if value_item is None:
+                    continue
+                    
+                value_text = value_item.text().strip()
+                
+                # Пропускаем пустые значения и прочерки
+                if not value_text or value_text == "—" or value_text == "-":
+                    continue
+                
+                try:
+                    # Преобразуем значение в число
+                    value = float(str(value_text).replace(',', '.'))
+                    nutrient_values[nutrient_name] = value
+                except ValueError:
+                    # Пропускаем нечисловые значения
+                    continue
+            
+            print(f"  ✓ Извлечено {len(nutrient_values)} нутриентов из таблицы")
+            
+            # Создаем DataFrame с ожидаемыми колонками ml3.py
+            ml3_data = {}
+            
+            for col in ml3_columns:
+                # Ищем соответствие между названием колонки ml3 и названием нутриента в таблице
+                value = 0.0  # значение по умолчанию
+                
+                # Прямое совпадение
+                if col in nutrient_values:
+                    value = nutrient_values[col]
+                else:
+                    # Ищем частичное совпадение
+                    for nutrient_name, nutrient_value in nutrient_values.items():
+                        if self._nutrients_match(col, nutrient_name):
+                            value = nutrient_value
+                            break
+                
+                ml3_data[col] = value
+            
+            # Создаем DataFrame
+            df = pd.DataFrame([ml3_data])
+            
+            print(f"  ✓ Создан DataFrame с {len(ml3_columns)} колонками для ml3.py")
+            print(f"  ✓ Заполнено {sum(1 for v in ml3_data.values() if v != 0.0)} колонок реальными данными")
+            
+            return df
+            
+        except Exception as e:
+            print(f"  ✗ Ошибка при построении признаков из нутриентов: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
 
     def _build_features_from_feeds(self) -> pd.DataFrame | None:
         """Строит одну строку признаков из таблицы кормов.

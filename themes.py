@@ -183,7 +183,7 @@ class ThemeManager:
             background-color: #0078d4;
         }
         QMenu {
-            background-color: #3c3c3c;
+            background-color: #2b2b2b;
             color: #ffffff;
             border: 1px solid #555555;
         }

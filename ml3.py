@@ -10,6 +10,8 @@ import os
 
 def processAcid(data, acidName: str):
 
+    print(data)
+    data = data[['CHO C uNDF', 'Ca', 'Cl', 'K', 'Mg', 'Na', 'P', 'S', 'aNDFom', 'aNDFom фуража', 'peNDF', 'Зола', 'КДК', 'Концентрат', 'Крахмал', 'НВУ', 'НСУ', 'ОЖК', 'ОЭ', 'ПНР 3x Уровень 1', 'Растворимая', 'Растворимая клетчатка', 'СЖ', 'СП', 'Сахар (ВРУ)', 'Сол. КП', 'Фураж']]
     pf = PolynomialFeatures(degree=3)
     pfNew = pf.fit_transform(data)
 
@@ -41,4 +43,5 @@ def processAcid(data, acidName: str):
     loaded_model = loaded_model
     Y_pred = loaded_model.predict(pfNew)
 
+    print(Y_pred)
     return Y_pred
