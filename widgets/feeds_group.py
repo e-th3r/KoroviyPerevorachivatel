@@ -4,7 +4,10 @@ Feeds Group widget for the application.
 
 from PySide6 import QtWidgets, QtCore
 import os
+import sys
 import pandas as pd
+import xlsxwriter
+import tempfile
 
 
 class FeedsGroup(QtWidgets.QGroupBox):
@@ -18,16 +21,16 @@ class FeedsGroup(QtWidgets.QGroupBox):
 
         controls = QtWidgets.QHBoxLayout()
         self.file_label = QtWidgets.QLabel("")
-        self.file_label.setStyleSheet("color:#222; font-style: normal; font-weight: 900; font-size: 20px;")
+        self.file_label.setStyleSheet("color:#222; font-weight: bold; font-size: 18px; margin: 4px 0px;")
         controls.addWidget(self.file_label, 1)
-        self.remove_all_btn = QtWidgets.QPushButton("Удалить все корма")
-        self.remove_all_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_TrashIcon))
-        self.remove_all_btn.setToolTip("Очистить таблицу кормов")
+        self.remove_all_btn = QtWidgets.QPushButton("Отчет в Excel")
+        self.remove_all_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_FileDialogDetailedView))
+        self.remove_all_btn.setToolTip("Создать отчет в Excel")
         self.remove_all_btn.setStyleSheet(
             """
-            QPushButton { background-color: #d32f2f; color: white; border: 0px; padding: 6px 10px; border-radius: 4px; }
-            QPushButton:hover { background-color: #c62828; }
-            QPushButton:pressed { background-color: #b71c1c; }
+            QPushButton { background-color: #2e7d32; color: white; border: 0px; padding: 6px 10px; border-radius: 4px; }
+            QPushButton:hover { background-color: #1b5e20; }
+            QPushButton:pressed { background-color: #145a17; }
             """
         )
         controls.addWidget(self.remove_all_btn)
@@ -40,8 +43,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
         vbox.addWidget(self.table)
 
         # Wire actions
-        self.remove_all_btn.clicked.connect(self.table.clearContents)
-        self.remove_all_btn.clicked.connect(lambda: self.table.setRowCount(0))
+        self.remove_all_btn.clicked.connect(self._create_excel_report)
 
         # Populate with demo rows
         self._add_demo_rows()
@@ -250,3 +252,64 @@ class FeedsGroup(QtWidgets.QGroupBox):
             name = combo.currentText().strip()
             return name or None
         return None
+
+    def _create_excel_report(self):
+        """Создает Excel отчет с данными из таблицы кормов"""
+        try:
+            # Собираем данные из таблицы
+            data = []
+            headers = []
+            
+            # Получаем заголовки
+            for col in range(self.table.columnCount() - 1):  # исключаем последний столбец с кнопками
+                header_item = self.table.horizontalHeaderItem(col)
+                headers.append(header_item.text() if header_item else f"Колонка {col}")
+            
+            # Получаем данные (исключаем последнюю строку с кнопкой "+")
+            for row in range(self.table.rowCount() - 1):
+                row_data = []
+                for col in range(self.table.columnCount() - 1):
+                    item = self.table.item(row, col)
+                    row_data.append(item.text() if item else "")
+                data.append(row_data)
+            
+            if not data:
+                QtWidgets.QMessageBox.information(self, "Информация", "Нет данных для создания отчета.")
+                return
+            
+            # Создаем временный файл
+            temp_dir = tempfile.mkdtemp()
+            excel_path = os.path.join(temp_dir, "отчет_корма.xlsx")
+            
+            # Создаем Excel файл
+            with pd.ExcelWriter(excel_path, engine='xlsxwriter') as writer:
+                df = pd.DataFrame(data, columns=headers)
+                df.to_excel(writer, sheet_name='Корма', index=False)
+            
+            # Показываем диалог с результатом
+            msg = QtWidgets.QMessageBox(self)
+            msg.setWindowTitle("Отчет создан")
+            msg.setText("Excel отчет успешно создан.")
+            msg.setInformativeText(f"Файл сохранен по пути:\n{excel_path}")
+            
+            # Добавляем кнопку "Открыть отчет"
+            open_btn = msg.addButton("Открыть отчет", QtWidgets.QMessageBox.ActionRole)
+            msg.addButton(QtWidgets.QMessageBox.Ok)
+            
+            # Показываем диалог
+            msg.exec()
+            
+            # Обрабатываем нажатие кнопки
+            if msg.clickedButton() == open_btn:
+                try:
+                    if os.name == 'nt':  # Windows
+                        os.startfile(excel_path)
+                    else:  # macOS и Linux
+                        import subprocess
+                        subprocess.run(['open', excel_path] if os.name == 'posix' and sys.platform == 'darwin' else ['xdg-open', excel_path])
+                except Exception as e:
+                    QtWidgets.QMessageBox.information(self, "Информация", 
+                        f"Excel файл сохранен по пути:\n{excel_path}\n\nОткройте его вручную.\nОшибка: {e}")
+                        
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self, "Ошибка", f"Не удалось создать Excel отчет:\n{e}")

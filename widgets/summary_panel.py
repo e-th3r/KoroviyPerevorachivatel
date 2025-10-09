@@ -29,7 +29,7 @@ class SummaryPanel(QtWidgets.QGroupBox):
 
         content = QtWidgets.QWidget()
         scroll.setWidget(content)
-        content_layout = QtWidgets.QVBoxLayout(content)
+        content_layout = QtWidgets.QHBoxLayout(content)  # Changed to horizontal layout
 
         # 1) Сводный анализ: Лактирующая корова (always visible)
         self.gb_summary = QtWidgets.QGroupBox("Сводный анализ: Лактирующая корова")
@@ -78,8 +78,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
         gb3_layout.addWidget(self.table_econ)
         content_layout.addWidget(self.gb_econ)
         self.gb_econ.setVisible(False)
-
-        content_layout.addStretch(1)
 
         # Wire toggles
         self.chk_cncps.toggled.connect(self.gb_cncps.setVisible)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from PySide6 import QtWidgets, QtCore, QtGui
 import sys
 import random
+import os
 
 from params import *
 import numpy as np  # for feature vector
@@ -42,34 +43,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
         main_layout = QtWidgets.QVBoxLayout(central)
 
-        # Top bar with load and optimization controls and highlighted captions
+        # Top bar is now empty, all controls moved to menu
         top_bar = QtWidgets.QHBoxLayout()
-        self.load_ration_btn = QtWidgets.QPushButton("Загрузить рацион")
-        self.load_ration_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_DialogOpenButton))
-        # Make the load button larger and more prominent
-        self.load_ration_btn.setMinimumHeight(44)
-        self.load_ration_btn.setIconSize(QtCore.QSize(22, 22))
-        self.load_ration_btn.setStyleSheet(
-            """
-            QPushButton { padding: 8px 16px; font-size: 14px; font-weight: 600; }
-            """
-        )
-        top_bar.addWidget(self.load_ration_btn)
-        self.load_ration_btn.clicked.connect(self._on_load_ration)
-
-        # Emphasized caption: Current values
-        self.current_values_btn = QtWidgets.QPushButton("Текущие значения")
-        self.current_values_btn.setMinimumHeight(44)
-        self.current_values_btn.setStyleSheet(
-            """
-            QPushButton { background-color: #eeeeee; border: 1px solid #cccccc; padding: 6px 12px; font-weight: 600; }
-            QPushButton:hover { background-color: #e6e6e6; }
-            """
-        )
-        top_bar.addSpacing(8)
-        top_bar.addWidget(self.current_values_btn)
         top_bar.addStretch(1)
-        # Оптимизация перенесена в нижний правый футер панели справа
         main_layout.addLayout(top_bar)
 
         splitter = QtWidgets.QSplitter()
@@ -182,52 +158,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.right_tabs.addTab(tab_table, "ЖК")
 
-        # Tab 2: Консенсус-прогноз (цветовая матрица влияния)
-        tab_consensus = QtWidgets.QWidget()
-        cons_layout = QtWidgets.QVBoxLayout(tab_consensus)
-        cons_layout.addWidget(QtWidgets.QLabel("Влияние на кислоты"))
-        grid = QtWidgets.QGridLayout()
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(8)
-        cons_layout.addLayout(grid, 1)
-        headers = ["", "C16:0", "C18:0", "C18:1"]
-        for c, h in enumerate(headers):
-            lbl = QtWidgets.QLabel(h)
-            font = lbl.font(); font.setBold(True); lbl.setFont(font)
-            if c == 0:
-                lbl.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
-            else:
-                lbl.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
-            grid.addWidget(lbl, 0, c)
-        rows = [
-            ("Кукуруза", ["negative", "neutral", "positive"]),
-            ("Люцерна", ["positive", "positive", "neutral"]),
-            ("Жир", ["negative", "neutral", "positive"]),
-        ]
-        for r, (name, effects) in enumerate(rows, start=1):
-            row_label = QtWidgets.QLabel(name)
-            row_label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
-            grid.addWidget(row_label, r, 0)
-            for c, eff in enumerate(effects, start=1):
-                dot_w = self._make_effect_widget(eff)
-                grid.addWidget(dot_w, r, c)
-                grid.setAlignment(dot_w, QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
-        # Равномерные пропорции колонок и минимальные ширины для стабильности верстки
-        for c in range(len(headers)):
-            grid.setColumnStretch(c, 1 if c > 0 else 2)
-        for c in range(1, len(headers)):
-            grid.setColumnMinimumWidth(c, 64)
-        grid.setColumnMinimumWidth(0, 140)
-        # Легенда
-        legend = QtWidgets.QHBoxLayout()
-        legend.addWidget(self._make_legend_item("Положительное", "positive"))
-        legend.addWidget(self._make_legend_item("Нейтральное", "neutral"))
-        legend.addWidget(self._make_legend_item("Отрицательное", "negative"))
-        legend.addStretch(1)
-        cons_layout.addLayout(legend)
-
-        self.right_tabs.addTab(tab_consensus, "Консенсус-прогноз")
 
         splitter.addWidget(left_panel)
         splitter.addWidget(right_panel)
@@ -235,27 +165,6 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
 
-        # Нижний футер правой панели: блок «Оптимизировать по»
-        optimize_footer = QtWidgets.QHBoxLayout()
-        optimize_footer.addStretch(1)
-        caption_opt = QtWidgets.QLabel("Оптимизировать по")
-        caption_opt.setStyleSheet("font-weight: 600;")
-        optimize_footer.addWidget(caption_opt)
-        self.optimize_combo = QtWidgets.QComboBox()
-        self.optimize_combo.addItems(["ЧЭЛ (NEL)", "Белку", "Энергии", "Прибыли"])
-        self.optimize_combo.setMinimumWidth(180)
-        optimize_footer.addWidget(self.optimize_combo)
-        self.optimize_btn = QtWidgets.QPushButton("Оптимизировать")
-        self.optimize_btn.setMinimumHeight(40)
-        self.optimize_btn.setStyleSheet(
-            """
-            QPushButton { background-color: #2e7d32; color: white; border: 0px; padding: 8px 16px; border-radius: 8px; font-weight: 700; }
-            QPushButton:hover { background-color: #1b5e20; }
-            QPushButton:pressed { background-color: #145a17; }
-            """
-        )
-        optimize_footer.addWidget(self.optimize_btn)
-        right_layout.addLayout(optimize_footer)
 
         # Technical output table hidden (demo)
         self.output_table = QtWidgets.QTableWidget()
@@ -433,19 +342,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     max_value=dynamic_max,
                 ),
             )
-        if errors:
-            try:
-                QtWidgets.QMessageBox.information(
-                    self,
-                    "Предсказание недоступно",
-                    "\n".join([
-                        "Не удалось получить предсказание для некоторых кислот:",
-                        *errors,
-                        "\nПроверьте наличие соответствующих файлов .model в папке modelsNew (имя = русское название кислоты).",
-                    ])
-                )
-            except Exception:
-                pass
+        # Ошибки предсказания не показываем пользователю
 
     def _build_features_from_feeds(self) -> pd.DataFrame | None:
         """Строит одну строку признаков из таблицы кормов.
@@ -490,9 +387,54 @@ class MainWindow(QtWidgets.QMainWindow):
             if paths:
                 file_path = paths[0]
                 rows: list[list[str]] | None = None
+                excel_path = None
+                
                 if parserFunc is not None:
                     try:
-                        if hasattr(parserFunc, 'parse_feeds_table'):
+                        # Используем новую функцию с оригинальной структурой
+                        if hasattr(parserFunc, 'parseFileWithOriginalStructure'):
+                            parsed_data = parserFunc.parseFileWithOriginalStructure(file_path)
+                            excel_path = parsed_data.get('excel_path')
+                            
+                            # Загружаем данные кормов с оригинальными колонками
+                            if parsed_data.get('food_data'):
+                                food_data = parsed_data['food_data']
+                                self._load_feeds_with_original_structure(food_data)
+                            
+                            # Загружаем данные сводного анализа с оригинальными колонками
+                            if parsed_data.get('params_data'):
+                                params_data = parsed_data['params_data']
+                                self._load_summary_with_original_structure(params_data)
+                            
+                            # Загружаем данные CNCPS если есть
+                            if parsed_data.get('cncps_data'):
+                                cncps_data = parsed_data['cncps_data']
+                                self._load_cncps_with_original_structure(cncps_data)
+                            
+                            # Помечаем результат как «требует пересчёта» и «серим» ЖК
+                            self._set_metrics_grayed(True)
+                            self.consensus_dirty = True
+                            
+                            # Excel файл создан, но не показываем диалог
+                            return
+                            
+                        # Fallback к старой функции с конвертацией в Excel
+                        elif hasattr(parserFunc, 'parseFileWithExcelConversion'):
+                            import pandas as pd
+                            food_df, _, _, excel_path = parserFunc.parseFileWithExcelConversion(
+                                file_path, pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+                            )
+                            if not food_df.empty:
+                                rows = []
+                                last_row = food_df.tail(1).iloc[0]
+                                for col in food_df.columns:
+                                    if col == 'name':
+                                        continue
+                                    val = last_row[col]
+                                    if pd.isna(val):
+                                        continue
+                                    rows.append([str(col), str(val), "", "", "", "", ""])
+                        elif hasattr(parserFunc, 'parse_feeds_table'):
                             headers, rows = parserFunc.parse_feeds_table(file_path)  # type: ignore[attr-defined]
                             if headers and hasattr(self.feeds, 'load_dynamic'):
                                 # Динамическая загрузка с заголовками и подписью файла
@@ -501,7 +443,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                 self._set_metrics_grayed(True)
                                 self.consensus_dirty = True
                                 return
-                        if hasattr(parserFunc, 'parse_feeds_rows') and not rows:
+                        elif hasattr(parserFunc, 'parse_feeds_rows') and not rows:
                             rows = parserFunc.parse_feeds_rows(file_path)  # type: ignore[attr-defined]
                         else:
                             # Старый путь совместимости через parseFile
@@ -519,19 +461,180 @@ class MainWindow(QtWidgets.QMainWindow):
                                     rows.append([str(col), str(val), "", "", "", "", ""])  # заполняем только название и одно значение
                     except Exception as e:
                         QtWidgets.QMessageBox.warning(self, "Парсер", f"Ошибка парсинга файла:\n{e}")
+                
                 if not rows:
                     QtWidgets.QMessageBox.information(self, "Парсер", "Не удалось распарсить файл или модуль parserFunc не найден.")
                     return
+                
                 # Полностью заменить таблицу кормов (без динамических заголовков)
                 if hasattr(self.feeds, "load_from_rows"):
                     self.feeds.load_from_rows(rows)
                 # помечаем результат как «требует пересчёта» и «серим» ЖК
                 self._set_metrics_grayed(True)
                 self.consensus_dirty = True
+                
+                # Excel файл создан, но не показываем диалог
+
+
+    def _load_feeds_with_original_structure(self, food_data: dict):
+        """Загружает данные кормов с оригинальными колонками из PDF"""
+        try:
+            headers = food_data['headers']
+            data = food_data['data']
+            
+            # Обновляем заголовки таблицы кормов
+            if hasattr(self.feeds, 'table'):
+                # Добавляем колонку для действий
+                all_headers = headers + [""]
+                self.feeds.table.setColumnCount(len(all_headers))
+                self.feeds.table.setHorizontalHeaderLabels(all_headers)
+                
+                # Очищаем таблицу
+                self.feeds.table.setRowCount(0)
+                
+                # Загружаем данные
+                for row_data in data:
+                    row_count = self.feeds.table.rowCount()
+                    self.feeds.table.insertRow(row_count)
+                    
+                    for col_idx, header in enumerate(headers):
+                        value = str(row_data.get(header, ""))
+                        self.feeds.table.setItem(row_count, col_idx, QtWidgets.QTableWidgetItem(value))
+                    
+                    # Добавляем кнопку удаления в последнюю колонку
+                    del_btn = QtWidgets.QToolButton()
+                    del_btn.setText("-")
+                    del_btn.setToolTip("Удалить строку")
+                    del_btn.setFixedSize(28, 24)
+                    del_btn.clicked.connect(self.feeds._delete_row_by_button)
+                    self.feeds.table.setCellWidget(row_count, len(headers), del_btn)
+                
+                # Добавляем строку для добавления новых кормов
+                self.feeds._ensure_adder_row()
+                
+                # Обновляем подпись файла
+                if hasattr(self.feeds, 'file_label'):
+                    # Получаем имя файла без пути
+                    file_name = os.path.basename(path)
+                    self.feeds.file_label.setText(file_name)
+                    
+        except Exception as e:
+            print(f"Ошибка при загрузке кормов с оригинальной структурой: {e}")
+
+    def _load_summary_with_original_structure(self, params_data: dict):
+        """Загружает данные сводного анализа с оригинальными колонками из PDF"""
+        try:
+            headers = params_data['headers']
+            data = params_data['data']
+            
+            # Обновляем заголовки таблицы сводного анализа
+            if hasattr(self.summary, 'table_summary'):
+                self.summary.table_summary.setColumnCount(len(headers))
+                self.summary.table_summary.setHorizontalHeaderLabels(headers)
+                
+                # Очищаем таблицу
+                self.summary.table_summary.setRowCount(0)
+                
+                # Загружаем данные
+                for row_data in data:
+                    row_count = self.summary.table_summary.rowCount()
+                    self.summary.table_summary.insertRow(row_count)
+                    
+                    for col_idx, header in enumerate(headers):
+                        value = str(row_data.get(header, ""))
+                        self.summary.table_summary.setItem(row_count, col_idx, QtWidgets.QTableWidgetItem(value))
+                        
+        except Exception as e:
+            print(f"Ошибка при загрузке сводного анализа с оригинальной структурой: {e}")
+
+    def _load_cncps_with_original_structure(self, cncps_data: dict):
+        """Загружает данные CNCPS с оригинальными колонками из PDF"""
+        try:
+            headers = cncps_data['headers']
+            data = cncps_data['data']
+            
+            # Обновляем заголовки таблицы CNCPS
+            if hasattr(self.summary, 'table_cncps'):
+                self.summary.table_cncps.setColumnCount(len(headers))
+                self.summary.table_cncps.setHorizontalHeaderLabels(headers)
+                
+                # Очищаем таблицу
+                self.summary.table_cncps.setRowCount(0)
+                
+                # Загружаем данные
+                for row_data in data:
+                    row_count = self.summary.table_cncps.rowCount()
+                    self.summary.table_cncps.insertRow(row_count)
+                    
+                    for col_idx, header in enumerate(headers):
+                        value = str(row_data.get(header, ""))
+                        self.summary.table_cncps.setItem(row_count, col_idx, QtWidgets.QTableWidgetItem(value))
+                
+                # Показываем таблицу CNCPS
+                if hasattr(self.summary, 'chk_cncps'):
+                    self.summary.chk_cncps.setChecked(True)
+                        
+        except Exception as e:
+            print(f"Ошибка при загрузке CNCPS с оригинальной структурой: {e}")
 
     def _create_menu_bar(self):
-        """Create the menu bar with View menu for theme selection"""
+        """Create the menu bar with File and View menus"""
         menubar = self.menuBar()
+        
+        # Make menu bar larger
+        menubar.setStyleSheet("""
+            QMenuBar {
+                background-color: #f0f0f0;
+                border-bottom: 1px solid #d0d0d0;
+                font-size: 14px;
+                font-weight: 600;
+                padding: 4px 0px;
+            }
+            QMenuBar::item {
+                background-color: transparent;
+                padding: 8px 16px;
+                margin: 2px;
+                border-radius: 4px;
+            }
+            QMenuBar::item:selected {
+                background-color: #e0e0e0;
+            }
+            QMenuBar::item:pressed {
+                background-color: #d0d0d0;
+            }
+            QMenu {
+                background-color: white;
+                border: 1px solid #d0d0d0;
+                border-radius: 4px;
+                font-size: 13px;
+                padding: 4px;
+            }
+            QMenu::item {
+                padding: 8px 16px;
+                border-radius: 3px;
+            }
+            QMenu::item:selected {
+                background-color: #e3f2fd;
+            }
+        """)
+        
+        # File menu
+        file_menu = menubar.addMenu("File")
+        
+        # Load ration action
+        load_action = QtGui.QAction("Загрузить рацион", self)
+        load_action.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_DialogOpenButton))
+        load_action.setShortcut("Ctrl+O")
+        load_action.triggered.connect(self._on_load_ration)
+        file_menu.addAction(load_action)
+        
+        file_menu.addSeparator()
+        
+        # Exit action
+        exit_action = QtGui.QAction("Выход", self)
+        exit_action.setShortcut("Ctrl+Q")
+        exit_action.triggered.connect(self.close)
+        file_menu.addAction(exit_action)
         
         # View menu
         view_menu = menubar.addMenu("View")
@@ -576,10 +679,6 @@ class MainWindow(QtWidgets.QMainWindow):
         numbers = [random.random() * 100 for _ in range(17)]
         # Update placeholders for new sections
         self.summary.populate_demo()
-        # Переключаем на вкладку «Консенсус-прогноз»
-        if hasattr(self, 'right_tabs'):
-            idx = self.right_tabs.indexOf(self.right_tabs.findChild(QtWidgets.QWidget, None))
-            self.right_tabs.setCurrentIndex(1)
 
     def _colored_dot(self, color_name: str) -> QtWidgets.QLabel:
         lbl = QtWidgets.QLabel()
@@ -697,28 +796,6 @@ class MainWindow(QtWidgets.QMainWindow):
         dlg = AcidDetailDialog(code=code, rus_name=rus_name, target_low=target_low, target_high=target_high, predicted=predicted, parent=self)
         dlg.exec()
 
-    def _make_effect_dot(self, effect: str) -> QtWidgets.QLabel:
-        return self._colored_dot(self._status_to_color(effect))
-
-    def _make_legend_item(self, text: str, status: str) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.addWidget(self._colored_dot(self._status_to_color(status)))
-        h.addWidget(QtWidgets.QLabel(text))
-        return w
-
-    def _make_effect_widget(self, effect: str) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        l = QtWidgets.QHBoxLayout(w)
-        l.setContentsMargins(0, 0, 0, 0)
-        l.setSpacing(0)
-        dot = self._make_effect_dot(effect)
-        dot.setFixedSize(14, 14)
-        l.addStretch(1)
-        l.addWidget(dot)
-        l.addStretch(1)
-        return w
 
     def _make_range_bar_cell(self, *, predicted_value: float | int, target_low: float, target_high: float, max_value: float = 100.0) -> QtWidgets.QWidget:
         class RangeBar(QtWidgets.QWidget):
@@ -820,79 +897,6 @@ class MainWindow(QtWidgets.QMainWindow):
             rows.append(row_values)
         return rows
 
-class ConsensusDialog(QtWidgets.QDialog):
-    def __init__(self, parent: QtWidgets.QWidget | None = None):
-        super().__init__(parent)
-        self.setWindowTitle("Консенсус-прогноз")
-        self.resize(900, 600)
-
-        root = QtWidgets.QVBoxLayout(self)
-
-        # Хлебные крошки
-        breadcrumbs = QtWidgets.QLabel("Главная / Анализ рациона")
-        breadcrumbs.setStyleSheet("font-weight: 700; color: #666;")
-        root.addWidget(breadcrumbs)
-
-        # Заголовок и вводный текст
-        title = QtWidgets.QLabel("Анализ жирнокислотного состава молока")
-        title.setStyleSheet("font-size: 18px; font-weight: 800;")
-        root.addWidget(title)
-
-        subtitle = QtWidgets.QLabel(
-            "На основе загруженного рациона прогнозируется следующий состав…"
-        )
-        subtitle.setWordWrap(True)
-        root.addWidget(subtitle)
-
-        # Два блока: диаграмма и детализация
-        blocks = QtWidgets.QHBoxLayout()
-        root.addLayout(blocks, stretch=1)
-
-        # Блок 1 — диаграмма (упрощённая разметка с индикаторами)
-        gb_chart = QtWidgets.QGroupBox("Диаграмма")
-        chart_l = QtWidgets.QFormLayout(gb_chart)
-        for name, val in [("C16:0", 65), ("C18:0", 30), ("C18:1", 45)]:
-            bar = QtWidgets.QProgressBar()
-            bar.setRange(0, 100)
-            bar.setValue(val)
-            bar.setFormat("%p%")
-            chart_l.addRow(QtWidgets.QLabel(name + ":"), bar)
-        blocks.addWidget(gb_chart, 1)
-
-        # Блок 2 — детализация и рекомендации
-        gb_details = QtWidgets.QGroupBox("Детализация и рекомендации")
-        det_v = QtWidgets.QVBoxLayout(gb_details)
-        summary = QtWidgets.QLabel(
-            "3 из 5 ключевых кислот не в целевом диапазоне"
-        )
-        summary.setStyleSheet("font-weight: 600;")
-        det_v.addWidget(summary)
-
-        warn = QtWidgets.QLabel("Требует корректировки: C16:0")
-        warn.setStyleSheet("color: #b71c1c; font-weight: 700;")
-        det_v.addWidget(warn)
-
-        rec = QtWidgets.QLabel("Рекомендации: 1) … 2) … 3) …")
-        rec.setWordWrap(True)
-        det_v.addWidget(rec)
-
-        adjust_btn = QtWidgets.QPushButton("Скорректировать эти параметры")
-        adjust_btn.setStyleSheet(
-            "QPushButton { background:#1976d2; color:white; padding:8px 14px; border:0; border-radius:6px; font-weight:700; }"
-        )
-        det_v.addWidget(adjust_btn, alignment=QtCore.Qt.AlignLeft)
-
-        det_v.addStretch(1)
-        blocks.addWidget(gb_details, 1)
-
-        # Нижние кнопки
-        footer = QtWidgets.QHBoxLayout()
-        root.addLayout(footer)
-        print_btn = QtWidgets.QPushButton("Распечатать отчет")
-        new_btn = QtWidgets.QPushButton("Новый анализ")
-        footer.addStretch(1)
-        footer.addWidget(print_btn)
-        footer.addWidget(new_btn)
 
 
 class AcidDetailDialog(QtWidgets.QDialog):

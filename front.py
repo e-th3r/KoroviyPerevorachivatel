@@ -90,7 +90,7 @@ class SummaryPanel(QtWidgets.QGroupBox):
 
         content = QtWidgets.QWidget()
         scroll.setWidget(content)
-        content_layout = QtWidgets.QVBoxLayout(content)
+        content_layout = QtWidgets.QHBoxLayout(content)  # Changed to horizontal layout
 
         # 1) Сводный анализ: Лактирующая корова (always visible)
         self.gb_summary = QtWidgets.QGroupBox("Сводный анализ: Лактирующая корова")
@@ -139,8 +139,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
         gb3_layout.addWidget(self.table_econ)
         content_layout.addWidget(self.gb_econ)
         self.gb_econ.setVisible(False)
-
-        content_layout.addStretch(1)
 
         # Wire toggles
         self.chk_cncps.toggled.connect(self.gb_cncps.setVisible)
@@ -204,14 +202,14 @@ class FeedsGroup(QtWidgets.QGroupBox):
         self.setStyleSheet("")
 
         controls = QtWidgets.QHBoxLayout()
-        self.remove_all_btn = QtWidgets.QPushButton("Удалить все корма")
-        self.remove_all_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_TrashIcon))
-        self.remove_all_btn.setToolTip("Очистить таблицу кормов")
+        self.remove_all_btn = QtWidgets.QPushButton("Отчет в Excel")
+        self.remove_all_btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_FileDialogDetailedView))
+        self.remove_all_btn.setToolTip("Создать отчет в Excel")
         self.remove_all_btn.setStyleSheet(
             """
-            QPushButton { background-color: #d32f2f; color: white; border: 0px; padding: 6px 10px; border-radius: 4px; }
-            QPushButton:hover { background-color: #c62828; }
-            QPushButton:pressed { background-color: #b71c1c; }
+            QPushButton { background-color: #2e7d32; color: white; border: 0px; padding: 6px 10px; border-radius: 4px; }
+            QPushButton:hover { background-color: #1b5e20; }
+            QPushButton:pressed { background-color: #145a17; }
             """
         )
         controls.addStretch(1)
