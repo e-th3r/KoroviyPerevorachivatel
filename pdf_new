@@ -1,0 +1,113 @@
+import camelot
+import pandas as pd
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+import os
+import glob
+        
+def process_all_pdf_files_to_single_sheet(pdf_folder, output_dir):
+    pdf_files = glob.glob(os.path.join(pdf_folder, '*.pdf'))
+
+    main_excel_filename = os.path.join(output_dir, 'check.xlsx')
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Все таблицы"
+    
+    header_font = Font(bold=True, size=14, color="2E74B5")
+    filename_font = Font(bold=True, size=12, color="1F4E79")
+    info_font = Font(italic=True, size=10)
+    
+    header_fill = PatternFill(start_color="DDEBF7", end_color="DDEBF7", fill_type="solid")
+    filename_fill = PatternFill(start_color="E2EFDA", end_color="E2EFDA", fill_type="solid")
+    
+    thin_border = Border(left=Side(style='thin'), right=Side(style='thin'), top=Side(style='thin'), bottom=Side(style='thin'))
+    current_row = 1
+    global_table_counter = 1
+    
+    for pdf_file in pdf_files:
+        try:
+            pdf_filename = os.path.basename(pdf_file)
+            print(f"Обрабатывается файл: {pdf_filename}")
+            tables = camelot.read_pdf(pdf_file, flavor='stream', pages='all')
+            
+            for table_idx, table in enumerate(tables):
+                df = table.df
+                
+                
+                ws[f'A{current_row}'] = f'ТАБЛИЦА {global_table_counter}'
+                ws[f'A{current_row}'].font = header_font
+                ws[f'A{current_row}'].fill = header_fill
+                
+                current_row += 1
+                
+                # Добавляем информацию о файле
+                ws[f'A{current_row}'] = f'Файл: {pdf_filename} | Таблица {table_idx + 1} в файле | Страница PDF: {table.page}'
+                ws[f'A{current_row}'].font = filename_font
+                ws[f'A{current_row}'].fill = filename_fill
+                
+                current_row += 1
+                
+                ws[f'A{current_row}'] = f'Координаты: {table._bbox} | Размер: {df.shape[0]}x{df.shape[1]}'
+                ws[f'A{current_row}'].font = info_font
+                
+                current_row += 2  
+                start_data_row = current_row
+
+                if df.shape[0] > 0 and df.shape[1] > 0:
+                    for row_idx, row in df.iterrows():
+                        for col_idx, value in enumerate(row):
+                            cell = ws.cell(row=current_row, column=col_idx + 1, value=value)
+                            cell.border = thin_border
+                        current_row += 1
+
+                    end_data_row = current_row - 1
+                    end_data_col = df.shape[1]
+                    
+                    for row in range(start_data_row, current_row):
+                        for col in range(1, end_data_col + 1):
+                            ws.cell(row=row, column=col).border = thin_border
+                
+                current_row += 2  
+                
+                global_table_counter += 1
+            
+        except Exception as e:
+            print(f"Ошибка при обработке файла {pdf_file}: {str(e)}")
+            ws[f'A{current_row}'] = f'ОШИБКА: Файл {os.path.basename(pdf_file)} - {str(e)}'
+            ws[f'A{current_row}'].font = Font(bold=True, color="FF0000")
+            current_row += 3
+            
+            global_table_counter += 1
+        
+        print() 
+    
+    for column in ws.columns:
+        max_length = 0
+        column_letter = column[0].column_letter
+        for cell in column:
+            try:
+                if len(str(cell.value)) > max_length:
+                    max_length = len(str(cell.value))
+            except:
+                pass
+        adjusted_width = min(max_length + 2, 50)
+        ws.column_dimensions[column_letter].width = adjusted_width
+    
+    wb.save(main_excel_filename)
+    print("ОБРАБОТКА ЗАВЕРШЕНА")
+    
+    print(f"Обработано PDF-файлов: {len(pdf_files)}")
+    print(f"Всего извлечено таблиц: {global_table_counter - 1}")
+    print(f"Все результаты сохранены в файл: {main_excel_filename}")
+
+def main():
+    pdf_folder = 'Downloads/Для Хакатона'  
+    
+    output_dir = 'результаты_анализа'
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
+    process_all_pdf_files_to_single_sheet(pdf_folder, output_dir)
+
+if __name__ == "__main__":
+    main()
