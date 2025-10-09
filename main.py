@@ -17,6 +17,7 @@ try:
     import ml3  # model inference
 except Exception:
     ml3 = None
+import os
 
 try:
     from nutrient_predictor import FeedToNutrientPredictor, create_nutrient_predictor
@@ -197,6 +198,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
         self.calculate_btn.clicked.connect(self._on_calculate_clicked)
+        self.showMaximized()
 
     def _connect_feeds_signals(self) -> None:
         # Подключаемся к изменениям таблицы кормов, если она доступна
