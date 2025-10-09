@@ -8,6 +8,7 @@ from PySide6 import QtWidgets, QtCore, QtGui
 import sys
 import random
 import parserFunc
+import correlations
 
 from params import *
 import numpy as np  # for feature vector
@@ -1259,7 +1260,11 @@ class AcidDetailDialog(QtWidgets.QDialog):
     def __init__(self, *, code: str, rus_name: str, target_low: float, target_high: float, predicted: float, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"{code} — детали")
-        self.resize(520, 300)
+        self.resize(1200, 540)
+        # Значения для логики корреляционных пожеланий
+        self._predicted_value = float(predicted)
+        self._target_low = float(target_low)
+        self._target_high = float(target_high)
 
         v = QtWidgets.QVBoxLayout(self)
 
@@ -1294,17 +1299,52 @@ class AcidDetailDialog(QtWidgets.QDialog):
         mini = self._make_range_bar_preview(predicted, target_low, target_high)
         v.addWidget(mini)
 
-        # Рекомендации
-        rec_title = QtWidgets.QLabel("Пожелания")
-        rec_title.setStyleSheet("font-weight:700; margin-top:6px;")
-        v.addWidget(rec_title)
-        rec_list = QtWidgets.QListWidget()
-        rec_list.setStyleSheet("QListWidget{border:1px solid #ddd; border-radius:6px;}")
+        # Рекомендации и корреляции (три колонки)
+        sections = QtWidgets.QHBoxLayout()
+        sections.setSpacing(10)
+
+        # 1) Текстовые рекомендации
+        rec_group = QtWidgets.QGroupBox("Пожелания")
+        rec_layout = QtWidgets.QVBoxLayout(rec_group)
+        self.rec_list = QtWidgets.QListWidget()
+        self.rec_list.setStyleSheet("QListWidget{border:1px solid #ddd; border-radius:6px;}")
         for tip in self._get_recommendations(code, predicted, target_low, target_high):
-            item = QtWidgets.QListWidgetItem(f"• {tip}")
-            rec_list.addItem(item)
-        rec_list.setMaximumHeight(120)
-        v.addWidget(rec_list)
+            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• {tip}"))
+        self.rec_list.setMaximumHeight(140)
+        rec_layout.addWidget(self.rec_list)
+        sections.addWidget(rec_group, 1)
+
+        # 2) Корреляции #1 (плейсхолдер)
+        corr1_group = QtWidgets.QGroupBox("Нутриенты, наиболее влияющие на показатель")
+        corr1_layout = QtWidgets.QVBoxLayout(corr1_group)
+        self.corr1_table = QtWidgets.QTableWidget(0, 2)
+        self.corr1_table.setHorizontalHeaderLabels(["Показатель", "R"])
+        self.corr1_table.horizontalHeader().setStretchLastSection(True)
+        self.corr1_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.corr1_table.setMinimumHeight(140)
+        corr1_layout.addWidget(self.corr1_table)
+        sections.addWidget(corr1_group, 1)
+
+
+
+        # 3) Корреляции #2 (плейсхолдер)
+        corr2_group = QtWidgets.QGroupBox("Рекомендуемые корма")
+        corr2_layout = QtWidgets.QVBoxLayout(corr2_group)
+        self.corr2_table = QtWidgets.QTableWidget(0, 2)
+        self.corr2_table.setHorizontalHeaderLabels(["Показатель", "R"])
+        self.corr2_table.horizontalHeader().setStretchLastSection(True)
+        self.corr2_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.corr2_table.setMinimumHeight(140)
+        corr2_layout.addWidget(self.corr2_table)
+        sections.addWidget(corr2_group, 1)
+
+        v.addLayout(sections)
+
+        # Загрузка корреляций асинхронно после построения UI
+        try:
+            QtCore.QTimer.singleShot(0, lambda: self._load_correlations(rus_name))
+        except Exception:
+            pass
 
         btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok)
         btns.accepted.connect(self.accept)
@@ -1359,6 +1399,92 @@ class AcidDetailDialog(QtWidgets.QDialog):
         if code == "C18:1" and x < low:
             recs.append("Источник олеина: рапсовый жмых/масло в защищённой форме.")
         return recs[:5]
+
+    def _load_correlations(self, acid_rus_name: str) -> None:
+        """Заполняет таблицы корреляций, вызывая API из correlations.py.
+        1) По кислоте -> нутриенты (corr1)
+        2) По топ-нутриенту -> корма (corr2)
+        """
+        # 1) Нутриенты, наиболее влияющие на показатель
+        try:
+            data = correlations.findCorrelationNutAcids(acid_rus_name, numOfOutputs=5)
+            pos_series = data.get('posCorr')
+            neg_series = data.get('negCorr')
+            # Порядок: сначала наибольшие положительные, затем наименьшие (отрицательные)
+            ordered_rows: list[tuple[str, float]] = []
+            if pos_series is not None:
+                for name, r_val in pos_series.items():
+                    ordered_rows.append((str(name), float(r_val)))
+            if neg_series is not None:
+                for name, r_val in neg_series.items():
+                    ordered_rows.append((str(name), float(r_val)))
+            # ограничим 8 строками (без дополнительной сортировки)
+            ordered_rows = ordered_rows[:10]
+
+            self.corr1_table.setRowCount(len(ordered_rows))
+            for r, (name, r_val) in enumerate(ordered_rows):
+                self.corr1_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
+                self.corr1_table.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{r_val:.3f}"))
+            # Добавим текстовые пожелания по нутриентам (топ-3 из первой таблицы) только если показатель вне диапазона
+            try:
+                if not (self._target_low <= self._predicted_value <= self._target_high):
+                    top_nutrients_for_tips = [name for name, _ in ordered_rows[:3]]
+                    if self._predicted_value < self._target_low:
+                        for nut in top_nutrients_for_tips:
+                            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• Увеличьте количество нутриента: {nut}"))
+                    else:  # self._predicted_value > self._target_high
+                        for nut in top_nutrients_for_tips:
+                            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• Уменьшите количество нутриента: {nut}"))
+            except Exception:
+                pass
+        except Exception as e:
+            # показать ошибку в таблице
+            self.corr1_table.setRowCount(1)
+            self.corr1_table.setItem(0, 0, QtWidgets.QTableWidgetItem("Ошибка загрузки"))
+            self.corr1_table.setItem(0, 1, QtWidgets.QTableWidgetItem(str(e)))
+            return
+
+        # 2) Рекомендуемые корма на основе топ-нутриента
+        try:
+            top_nutrient: str | None = None
+            if self.corr1_table.rowCount() > 0:
+                item0 = self.corr1_table.item(0, 0)
+                top_nutrient = item0.text() if item0 is not None else None
+            if top_nutrient:
+                food_data = correlations.findCorrelationNutFood(top_nutrient, numOfOutputs=5)
+                pos_foods = food_data.get('posCorr')
+                neg_foods = food_data.get('negCorr')
+                # Порядок: сначала наибольшие положительные, затем наименьшие (отрицательные)
+                ordered_food_rows: list[tuple[str, float]] = []
+                if pos_foods is not None:
+                    for name, r_val in pos_foods.items():
+                        ordered_food_rows.append((str(name), float(r_val)))
+                if neg_foods is not None:
+                    for name, r_val in neg_foods.items():
+                        ordered_food_rows.append((str(name), float(r_val)))
+                # ограничим 8 строками (без дополнительной сортировки)
+                ordered_food_rows = ordered_food_rows[:10]
+                self.corr2_table.setRowCount(len(ordered_food_rows))
+                for r, (name, r_val) in enumerate(ordered_food_rows):
+                    self.corr2_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
+                    self.corr2_table.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{r_val:.3f}"))
+                # Сформируем сводное пожелание по кормам (топ-5 из второй таблицы) только если показатель вне диапазона
+                try:
+                    if not (self._target_low <= self._predicted_value <= self._target_high):
+                        top_feeds = [name for name, _ in ordered_food_rows[:5]]
+                        if top_feeds:
+                            feeds_line = ", ".join(top_feeds)
+                            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• Рекомендуем следующие корма: {feeds_line}"))
+                except Exception:
+                    pass
+            else:
+                self.corr2_table.setRowCount(1)
+                self.corr2_table.setItem(0, 0, QtWidgets.QTableWidgetItem("Нет данных по нутриентам"))
+                self.corr2_table.setItem(0, 1, QtWidgets.QTableWidgetItem("—"))
+        except Exception as e:
+            self.corr2_table.setRowCount(1)
+            self.corr2_table.setItem(0, 0, QtWidgets.QTableWidgetItem("Ошибка загрузки"))
+            self.corr2_table.setItem(0, 1, QtWidgets.QTableWidgetItem(str(e)))
 
 def main():
     app = QtWidgets.QApplication(sys.argv)

@@ -1,14 +1,5 @@
-from sklearn.preprocessing import PolynomialFeatures
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import LinearRegression
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error, mean_absolute_error
-
 import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
 import numpy as np
-import pickle
 
 def findCorrelationNutAcids(acidName: str, numOfOutputs: int=3):
     Y = pd.read_excel('data//acids.xlsx', '1')
@@ -84,4 +75,4 @@ def findCorrelationNutFood(nutName: str, numOfOutputs: int=3):
     #print(resTreshNeg)
     
 #print(findCorrelationNutAcids('Олеиновая', 5))
-print(findCorrelationNutFood('Ca', 3))
+#print(findCorrelationNutFood('Ca', 3))
