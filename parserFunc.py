@@ -58,9 +58,9 @@ def open_excel_file(excel_path: str):
         excel_path: Путь к Excel файлу
     """
     try:
-        if os.name == 'nt':  # Windows
+        if os.name == 'nt':
             os.startfile(excel_path)
-        elif os.name == 'posix':  # macOS и Linux
+        elif os.name == 'posix': # macOS и Linux
             subprocess.run(['open', excel_path] if sys.platform == 'darwin' else ['xdg-open', excel_path])
     except Exception as e:
         print(f"Не удалось открыть Excel файл: {e}")
@@ -68,14 +68,13 @@ def open_excel_file(excel_path: str):
 '''Преобразует коды кормов Эконивы в читаемый человеком вид'''
 def foodParse(code):
     pattern = r'.*\d{4}\.\d{2}.(\d{2})\.(\d{2})\.\d{1,2}\.\d{2}.*'
-    #code = "3637.07.05.02.1.24"
 
     '''Парсинг с помощью регулярных выражений'''
     match = re.search(pattern, code)
     if match:
         '''Выносим данные культуры и типа корма с кодировки'''
-        culture = match.group(1)  # третья пара: 05
-        feedType = match.group(2)  # четвертая пара: 02
+        culture = match.group(1) # третья пара: 05
+        feedType = match.group(2) # четвертая пара: 02
 
         '''Коды из файла с расшифровкой кормов'''
         feedTypeDecoded = str()
@@ -166,17 +165,13 @@ def parseFile(path: str, foodMasterArray: pd.DataFrame, paramsMasterArray: pd.Da
             tableDan = d.iloc[:,[0,4]] #%ГП
             #tableDan = d.iloc[:,[0,3]] #СВ_КГ
 
-            #print(tableDan.iloc[:,[0]])
 
             tableDan.iloc[:,0] = tableDan.iloc[:,0].map(foodParse)
-            #print(tableDan.iloc[:,[0]])
-            #print('--------------------------------------------------')
             tableDan = tableDan.transpose()
             food_headers = tableDan.iloc[0]
             food = pd.DataFrame(tableDan.values[1:], columns=food_headers)
             food.insert(0, 'name', path)
             food = food.loc[:,~food.columns.duplicated()].copy()
-            #print(food.head())
             foodMasterArray = pd.concat([foodMasterArray, food], join='outer', ignore_index=False, sort=True )
 
         elif(h['type'] == 'params'):
@@ -186,7 +181,6 @@ def parseFile(path: str, foodMasterArray: pd.DataFrame, paramsMasterArray: pd.Da
             params = pd.DataFrame(tableDan.values[1:], columns=params_headers)
             params.insert(0, 'name', path)
             params = params.loc[:,~params.columns.duplicated()].copy()
-            #print(params.head())
             paramsMasterArray = pd.concat([paramsMasterArray, params], join='outer', ignore_index=False, sort=True )
 
         elif(h['type'] == 'CNCPS'):
@@ -196,7 +190,6 @@ def parseFile(path: str, foodMasterArray: pd.DataFrame, paramsMasterArray: pd.Da
             params = pd.DataFrame(tableDan.values[1:], columns=params_headers)
             params.insert(0, 'name', path)
             params = params.loc[:,~params.columns.duplicated()].copy()
-            #print(params.head())
             CNCPSMasterArray = pd.concat([CNCPSMasterArray, params], join='outer', ignore_index=False, sort=True )
 
 def analyze_pdf_structure(path: str) -> dict:
@@ -283,17 +276,13 @@ def parseFileWithExcelConversion(path: str, foodMasterArray: pd.DataFrame, param
                 tableDan = d.iloc[:,[0,4]] #%ГП
                 #tableDan = d.iloc[:,[0,3]] #СВ_КГ
 
-                #print(tableDan.iloc[:,[0]])
 
                 tableDan.iloc[:,0] = tableDan.iloc[:,0].map(foodParse)
-                #print(tableDan.iloc[:,[0]])
-                #print('--------------------------------------------------')
                 tableDan = tableDan.transpose()
                 food_headers = tableDan.iloc[0]
                 food = pd.DataFrame(tableDan.values[1:], columns=food_headers)
                 food.insert(0, 'name', path)
                 food = food.loc[:,~food.columns.duplicated()].copy()
-                #print(food.head())
                 foodMasterArray = pd.concat([foodMasterArray, food], join='outer', ignore_index=False, sort=True )
 
             elif(h['type'] == 'params'):
@@ -303,7 +292,6 @@ def parseFileWithExcelConversion(path: str, foodMasterArray: pd.DataFrame, param
                 params = pd.DataFrame(tableDan.values[1:], columns=params_headers)
                 params.insert(0, 'name', path)
                 params = params.loc[:,~params.columns.duplicated()].copy()
-                #print(params.head())
                 paramsMasterArray = pd.concat([paramsMasterArray, params], join='outer', ignore_index=False, sort=True )
 
             elif(h['type'] == 'CNCPS'):
@@ -313,7 +301,6 @@ def parseFileWithExcelConversion(path: str, foodMasterArray: pd.DataFrame, param
                 params = pd.DataFrame(tableDan.values[1:], columns=params_headers)
                 params.insert(0, 'name', path)
                 params = params.loc[:,~params.columns.duplicated()].copy()
-                #print(params.head())
                 CNCPSMasterArray = pd.concat([CNCPSMasterArray, params], join='outer', ignore_index=False, sort=True )
         
         return foodMasterArray, paramsMasterArray, CNCPSMasterArray, excel_path

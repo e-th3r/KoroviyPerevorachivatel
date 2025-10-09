@@ -4,7 +4,6 @@ import pandas as pd
 def _resolve_path(rel_path: str) -> str:
     """Возвращает путь к файлу сначала относительно текущей рабочей директории,
     затем относительно расположения этого модуля."""
-    # 1) cwd
     cwd_path = os.path.join(os.getcwd(), rel_path)
     if os.path.isfile(cwd_path):
         return cwd_path
@@ -40,7 +39,6 @@ def findCorrelationNutAcids(acidName: str, numOfOutputs: int = 3):
     resTreshNeg = resSorted.head(numOfOutputs)
 
     return {'posCorr': resTreshPos, 'negCorr': resTreshNeg}
-    #print(resTreshNeg)
     
 #print(findCorrelationNutAcids('Масляная', 5))
 
@@ -67,7 +65,6 @@ def findCorrelationNutRedFood(nutName: str, numOfOutputs: int = 3):
     resTreshNeg = resSorted.head(numOfOutputs)
 
     return {'posCorr': resTreshPos, 'negCorr': resTreshNeg}
-    #print(resTreshNeg)
 
 def findCorrelationNutFood(nutName: str, numOfOutputs: int = 3):
     xls_path = _resolve_path(os.path.join('dataAcids', 'parseMainRedacted.xlsx'))
@@ -92,7 +89,5 @@ def findCorrelationNutFood(nutName: str, numOfOutputs: int = 3):
     resTreshNeg = resSorted.head(numOfOutputs)
 
     return {'posCorr': resTreshPos, 'negCorr': resTreshNeg}
-    #print(resTreshNeg)
     
 #print(findCorrelationNutAcids('Олеиновая', 5))
-#print(findCorrelationNutFood('Ca', 3))

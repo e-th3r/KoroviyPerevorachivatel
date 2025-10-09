@@ -67,7 +67,7 @@ def test_nutrient_predictor():
             print(f"✓ Предсказано нутриентов: {len(nutrients)}")
             # Показываем первые несколько нутриентов
             for i, (name, value) in enumerate(nutrients.items()):
-                if i < 5:  # Показываем только первые 5
+                if i < 5: # Показываем только первые 5
                     print(f"  {name}: {value:.4f}")
                 elif i == 5:
                     print("  ...")

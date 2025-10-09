@@ -1,6 +1,6 @@
-from PySide6 import QtWidgets  # Импорт модуля QtWidgets из библиотеки PySide6
+from PySide6 import QtWidgets # Импорт модуля QtWidgets из библиотеки PySide6
 from PySide6 import QtCore
-import sys  # Импорт модуля sys для работы с системными параметрами и выходом из программы
+import sys # Импорт модуля sys для работы с системными параметрами и выходом из программы
 from params import *
 import random
 # Создание экземпляра QApplication, который управляет основным циклом событий и инициализацией приложения
@@ -39,12 +39,8 @@ boxMainLayout = QtWidgets.QGridLayout()
 
 boxOutput.addWidget(lbl4)
 
-#box.addWidget(btn)
-
-#treeInput = QtWidgets.QTreeWidget()
 
 table = QtWidgets.QTableWidget()
-
 
 
 def CreateFoodLayout():
@@ -85,8 +81,6 @@ def DrawOutputParamsTree(tree: QtWidgets.QTreeWidget, params: Main_Output_Params
         tree.insertTopLevelItem(c, i.toQTreeWidgetItem())
         c += 1
 
-    #tree.show()
-
 
 def DrawOutputParamsTable(table: QtWidgets.QTableWidget, params: Main_Output_Params):
     table.clear()
@@ -97,7 +91,6 @@ def DrawOutputParamsTable(table: QtWidgets.QTableWidget, params: Main_Output_Par
 
     c = 0
     for i in params.returnArrayHuman():
-        #table.insertTopLevelItem(c, i.toQTreeWidgetItem())
         row = i.toQTableRow()
 
         for j in range(len(row)):
@@ -105,7 +98,6 @@ def DrawOutputParamsTable(table: QtWidgets.QTableWidget, params: Main_Output_Par
 
         c += 1
 
-    #tree.show()
 
 def CalculateParameters():
     a = [random.random() * 100 for i in range(17)]
@@ -122,24 +114,18 @@ CreateMainLayout()
 window.show()
 
 # Запуск основного цикла обработки событий приложения
-sys.exit(app.exec())  # После завершения цикла приложение выходит из программы
-
-
-
+sys.exit(app.exec()) # После завершения цикла приложение выходит из программы
 
 
 #Нутриент
 #СП
 #Крахмал
-#aNDFom
 #ОЭ
 #НРП
 #ПНР 3x Уровень 1
 #Сол. КП
-#peNDF
 #aNDFom фуража
 #ЧЭЛ 3x NRC
-#CHO C uNDF
 #Сахар (ВРУ)
 #Растворимая клетчатка
 #СК
@@ -147,10 +133,6 @@ sys.exit(app.exec())  # После завершения цикла прилож�
 #СЖ
 #ОЖК
 #Зола
-#Ca
-#P
-#Mg
-#K
 #НСУ
 
 

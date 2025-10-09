@@ -1,6 +1,3 @@
-"""
-Summary Panel widget for the application.
-"""
 
 from PySide6 import QtWidgets
 
@@ -10,7 +7,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
         super().__init__("Расчётные показатели", parent)
         root_layout = QtWidgets.QVBoxLayout(self)
         self.setStyleSheet("")
-        # Make the block a bit bigger by default
         self.setMinimumHeight(360)
 
         # Кнопка "Рассчитать" и опциональные секции
@@ -57,14 +53,13 @@ class SummaryPanel(QtWidgets.QGroupBox):
         
         root_layout.addLayout(controls_row)
 
-        # Scrollable content area
         scroll = QtWidgets.QScrollArea()
         scroll.setWidgetResizable(True)
         root_layout.addWidget(scroll)
 
         content = QtWidgets.QWidget()
         scroll.setWidget(content)
-        content_layout = QtWidgets.QHBoxLayout(content)  # Changed to horizontal layout
+        content_layout = QtWidgets.QHBoxLayout(content)
 
         # 1) Сводный анализ: Лактирующая корова (always visible)
         self.gb_summary = QtWidgets.QGroupBox("Сводный анализ: Лактирующая корова")
@@ -120,12 +115,10 @@ class SummaryPanel(QtWidgets.QGroupBox):
         content_layout.addWidget(self.gb_econ)
         self.gb_econ.setVisible(False)
 
-        # Wire toggles
         self.chk_cncps.toggled.connect(self.gb_cncps.setVisible)
         self.chk_econ.toggled.connect(self.gb_econ.setVisible)
 
     def populate_demo(self):
-        # Summary
         demo_summary = [
             ("СП", "%", "16.86", "42.21", "г"),
             ("НРП", "% СП", "35.96", "—", "—"),
@@ -137,7 +130,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
             for c, val in enumerate(row):
                 self.table_summary.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
 
-        # CNCPS (only fill when visible or for demo)
         demo_cncps = [
             ("uNDF240", "% СВ", "8.2", "Цель 6-9"),
             ("peNDF", "% СВ", "19.5", "В норме"),
@@ -148,7 +140,6 @@ class SummaryPanel(QtWidgets.QGroupBox):
             for c, val in enumerate(row):
                 self.table_cncps.setItem(r, c, QtWidgets.QTableWidgetItem(str(val)))
 
-        # Economic report (demo)
         demo_econ = [
             ("Стоимость рациона", "руб/гол/сут", "335.4", ""),
             ("Выручка от молока", "руб/гол/сут", "540.0", "Цена 36 руб/л"),
