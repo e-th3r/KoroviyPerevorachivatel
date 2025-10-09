@@ -254,43 +254,107 @@ class FeedsGroup(QtWidgets.QGroupBox):
         return None
 
     def _create_excel_report(self):
-        """Создает Excel отчет с данными из таблицы кормов"""
+        """Создает полный Excel отчет с данными кормов и нутриентов"""
         try:
-            # Собираем данные из таблицы
-            data = []
-            headers = []
+            # Собираем данные из таблицы кормов
+            feeds_data = []
+            feeds_headers = []
             
-            # Получаем заголовки
+            # Получаем заголовки таблицы кормов
             for col in range(self.table.columnCount() - 1):  # исключаем последний столбец с кнопками
                 header_item = self.table.horizontalHeaderItem(col)
-                headers.append(header_item.text() if header_item else f"Колонка {col}")
+                feeds_headers.append(header_item.text() if header_item else f"Колонка {col}")
             
-            # Получаем данные (исключаем последнюю строку с кнопкой "+")
+            # Получаем данные кормов (исключаем последнюю строку с кнопкой "+")
             for row in range(self.table.rowCount() - 1):
                 row_data = []
                 for col in range(self.table.columnCount() - 1):
                     item = self.table.item(row, col)
                     row_data.append(item.text() if item else "")
-                data.append(row_data)
+                feeds_data.append(row_data)
             
-            if not data:
-                QtWidgets.QMessageBox.information(self, "Информация", "Нет данных для создания отчета.")
+            if not feeds_data:
+                QtWidgets.QMessageBox.information(self, "Информация", "Нет данных кормов для создания отчета.")
                 return
             
             # Создаем временный файл
             temp_dir = tempfile.mkdtemp()
-            excel_path = os.path.join(temp_dir, "отчет_корма.xlsx")
+            excel_path = os.path.join(temp_dir, "полный_отчет_рациона.xlsx")
             
-            # Создаем Excel файл
+            # Создаем Excel файл с несколькими листами
             with pd.ExcelWriter(excel_path, engine='xlsxwriter') as writer:
-                df = pd.DataFrame(data, columns=headers)
-                df.to_excel(writer, sheet_name='Корма', index=False)
+                # Лист 1: Корма
+                feeds_df = pd.DataFrame(feeds_data, columns=feeds_headers)
+                feeds_df.to_excel(writer, sheet_name='Корма', index=False)
+                
+                # Лист 2: Сводный анализ нутриентов (если доступен)
+                try:
+                    # Пытаемся получить данные сводного анализа из родительского окна
+                    main_window = self.parent()
+                    while main_window and not hasattr(main_window, 'summary'):
+                        main_window = main_window.parent()
+                    
+                    if main_window and hasattr(main_window, 'summary') and hasattr(main_window.summary, 'table_summary'):
+                        summary_table = main_window.summary.table_summary
+                        
+                        # Собираем данные сводного анализа
+                        summary_data = []
+                        summary_headers = []
+                        
+                        # Получаем заголовки
+                        for col in range(summary_table.columnCount()):
+                            header_item = summary_table.horizontalHeaderItem(col)
+                            summary_headers.append(header_item.text() if header_item else f"Колонка {col}")
+                        
+                        # Получаем данные
+                        for row in range(summary_table.rowCount()):
+                            row_data = []
+                            for col in range(summary_table.columnCount()):
+                                item = summary_table.item(row, col)
+                                row_data.append(item.text() if item else "")
+                            summary_data.append(row_data)
+                        
+                        if summary_data:
+                            summary_df = pd.DataFrame(summary_data, columns=summary_headers)
+                            summary_df.to_excel(writer, sheet_name='Сводный анализ', index=False)
+                            print("Добавлен лист 'Сводный анализ' в Excel отчет")
+                        
+                        # Лист 3: CNCPS (если доступен)
+                        if hasattr(main_window.summary, 'table_cncps'):
+                            cncps_table = main_window.summary.table_cncps
+                            
+                            cncps_data = []
+                            cncps_headers = []
+                            
+                            # Получаем заголовки CNCPS
+                            for col in range(cncps_table.columnCount()):
+                                header_item = cncps_table.horizontalHeaderItem(col)
+                                cncps_headers.append(header_item.text() if header_item else f"Колонка {col}")
+                            
+                            # Получаем данные CNCPS
+                            for row in range(cncps_table.rowCount()):
+                                row_data = []
+                                for col in range(cncps_table.columnCount()):
+                                    item = cncps_table.item(row, col)
+                                    row_data.append(item.text() if item else "")
+                                cncps_data.append(row_data)
+                            
+                            if cncps_data:
+                                cncps_df = pd.DataFrame(cncps_data, columns=cncps_headers)
+                                cncps_df.to_excel(writer, sheet_name='CNCPS', index=False)
+                                print("Добавлен лист 'CNCPS' в Excel отчет")
+                    
+                except Exception as e:
+                    print(f"Не удалось добавить данные сводного анализа: {e}")
+                
+                # Лист 4: Сводка по рациону
+                self._create_ration_summary_sheet(writer, feeds_df)
             
             # Показываем диалог с результатом
             msg = QtWidgets.QMessageBox(self)
             msg.setWindowTitle("Отчет создан")
-            msg.setText("Excel отчет успешно создан.")
-            msg.setInformativeText(f"Файл сохранен по пути:\n{excel_path}")
+            msg.setText("Полный Excel отчет успешно создан.")
+            msg.setInformativeText(f"Файл сохранен по пути:\n{excel_path}\n\nОтчет включает:\n• Корма\n• Сводный анализ\n• CNCPS (если доступен)\n• Сводка по рациону")
             
             # Добавляем кнопку "Открыть отчет"
             open_btn = msg.addButton("Открыть отчет", QtWidgets.QMessageBox.ActionRole)
@@ -313,3 +377,57 @@ class FeedsGroup(QtWidgets.QGroupBox):
                         
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "Ошибка", f"Не удалось создать Excel отчет:\n{e}")
+    
+    def _create_ration_summary_sheet(self, writer, feeds_df):
+        """Создает лист со сводкой по рациону"""
+        try:
+            # Создаем сводку по рациону
+            summary_data = []
+            
+            # Добавляем информацию о файле
+            if hasattr(self, 'file_label') and self.file_label.text():
+                summary_data.append(["Источник данных:", self.file_label.text()])
+            else:
+                summary_data.append(["Источник данных:", "Ручной ввод"])
+            
+            summary_data.append(["Дата создания отчета:", pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")])
+            summary_data.append(["", ""])  # Пустая строка
+            
+            # Добавляем общую информацию о рационе
+            total_feeds = len(feeds_df)
+            summary_data.append(["Общее количество кормов:", total_feeds])
+            
+            # Пытаемся подсчитать общее количество кормов
+            try:
+                # Ищем колонку с количеством (ГП кг или СВ кг)
+                quantity_col = None
+                for col in feeds_df.columns:
+                    if 'ГП кг' in str(col) or 'СВ кг' in str(col):
+                        quantity_col = col
+                        break
+                
+                if quantity_col is not None:
+                    total_amount = 0
+                    for value in feeds_df[quantity_col]:
+                        try:
+                            total_amount += float(str(value).replace(',', '.'))
+                        except (ValueError, TypeError):
+                            pass
+                    summary_data.append([f"Общее количество ({quantity_col}):", f"{total_amount:.2f}"])
+            except Exception:
+                pass
+            
+            summary_data.append(["", ""])  # Пустая строка
+            
+            # Добавляем список кормов
+            summary_data.append(["Список кормов:", ""])
+            for _, row in feeds_df.iterrows():
+                feed_name = str(row.iloc[0]) if len(row) > 0 else "Неизвестный корм"
+                summary_data.append([f"• {feed_name}", ""])
+            
+            # Создаем DataFrame и записываем в Excel
+            summary_df = pd.DataFrame(summary_data, columns=["Параметр", "Значение"])
+            summary_df.to_excel(writer, sheet_name='Сводка по рациону', index=False)
+            
+        except Exception as e:
+            print(f"Ошибка при создании сводки по рациону: {e}")

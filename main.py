@@ -16,6 +16,12 @@ try:
     import ml3  # model inference
 except Exception:
     ml3 = None
+
+try:
+    from nutrient_predictor import FeedToNutrientPredictor, create_nutrient_predictor
+except Exception:
+    FeedToNutrientPredictor = None
+    create_nutrient_predictor = None
 try:
     # ожидаем модуль с функцией парсинга excel -> список строк кормов
     # допустимые имена: parse_feeds(file_path) или parse(file_path)
@@ -37,6 +43,16 @@ class MainWindow(QtWidgets.QMainWindow):
         
         # Initialize theme
         self.current_theme = "System"
+        
+        # Initialize nutrient predictor
+        self.nutrient_predictor = None
+        if create_nutrient_predictor is not None:
+            try:
+                self.nutrient_predictor = create_nutrient_predictor()
+                print("Предсказатель нутриентов инициализирован")
+            except Exception as e:
+                print(f"Не удалось инициализировать предсказатель нутриентов: {e}")
+                self.nutrient_predictor = None
 
         central = QtWidgets.QWidget()
         self.setCentralWidget(central)
@@ -69,6 +85,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.summary = SummaryPanel()
         self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         left_layout.addWidget(self.summary)
+        
+        # Подключаем кнопку "Рассчитать" к предсказателю нутриентов
+        self.summary.calculate_nutrients_btn.clicked.connect(self._on_calculate_nutrients_clicked)
+        
+        # Активируем кнопку если предсказатель нутриентов доступен
+        if self.nutrient_predictor is not None:
+            self.summary.calculate_nutrients_btn.setEnabled(True)
         # Stretch factors so both reach the bottom area elegantly
         left_layout.setStretch(0, 5)
         left_layout.setStretch(1, 3)
@@ -89,6 +112,7 @@ class MainWindow(QtWidgets.QMainWindow):
             QPushButton { background-color: #f57c00; color: white; border: 0px; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 16px; }
             QPushButton:hover { background-color: #ef6c00; }
             QPushButton:pressed { background-color: #e65100; }
+            QPushButton:disabled { background-color: #cccccc; color: #666666; }
             """
         )
         header_row.addWidget(self.calculate_btn)
@@ -111,6 +135,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Расширенный список ЖК (плейсхолдеры целевых диапазонов и прогнозов — будут уточнены)
         acids = [
+            ("Капроновая", "C6:0", 0.1, 0.8, 0.5),
             ("Каприловая", "C8:0", 0.1, 1.0, 0.6),
             ("Каприновая", "C10:0", 0.2, 1.5, 0.9),
             ("Деценовая", "C10:1", 0.1, 1.2, 0.7),
@@ -244,6 +269,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     if prev_text is not None and cur_text is not None and prev_text != cur_text:
                         outer._set_metrics_grayed(True)
                         outer.consensus_dirty = True
+                        # Активируем кнопку "Рассчитать" при реальном изменении
+                        outer.summary.calculate_nutrients_btn.setEnabled(True)
                 except Exception:
                     pass
                 finally:
@@ -267,6 +294,8 @@ class MainWindow(QtWidgets.QMainWindow):
             effect = QtWidgets.QGraphicsOpacityEffect(viewport)
             effect.setOpacity(0.35)
             viewport.setGraphicsEffect(effect)
+            # Реактивируем кнопку при изменениях
+            self.calculate_btn.setEnabled(True)
         else:
             viewport.setGraphicsEffect(None)
         self._metrics_grayed = grayed
@@ -275,27 +304,331 @@ class MainWindow(QtWidgets.QMainWindow):
         # Срабатывает только при реальном изменении текста (cellChanged)
         if self._suppress_feed_change:
             return
+        
         row: int | None = None
         col: int | None = None
         if len(args) >= 2 and isinstance(args[0], int) and isinstance(args[1], int):
             row, col = int(args[0]), int(args[1])
+        
         item = None
         table = getattr(self.feeds, "table", None)
         if isinstance(table, QtWidgets.QTableWidget) and row is not None and col is not None:
             item = table.item(row, col)
+        
         prev_key = (row, col) if row is not None and col is not None else None
         prev_text = self._feeds_prev_values.get(prev_key) if prev_key is not None else None
         cur_text = item.text() if item is not None else None
+        
         if prev_text is not None:
             # Серим только если значение действительно изменилось
             if cur_text != prev_text:
+                print(f"Изменение в таблице кормов: строка {row}, колонка {col}")
+                print(f"  Было: '{prev_text}' -> Стало: '{cur_text}'")
+                
                 self._set_metrics_grayed(True)
                 self.consensus_dirty = True
+                
+                # Активируем кнопку "Рассчитать" при реальном изменении
+                self.summary.calculate_nutrients_btn.setEnabled(True)
+                
+                # Пересчитываем нутриенты при изменении рациона
+                # Используем QTimer для отложенного пересчета, чтобы избежать множественных вызовов
+                if not hasattr(self, '_nutrient_recalc_timer'):
+                    self._nutrient_recalc_timer = QtCore.QTimer()
+                    self._nutrient_recalc_timer.setSingleShot(True)
+                    self._nutrient_recalc_timer.timeout.connect(self._recalculate_nutrients)
+                
+                # Запускаем таймер на 500мс - если за это время не будет новых изменений, пересчитаем
+                self._nutrient_recalc_timer.start(500)
+            
             # После обработки убираем сохранённое значение
             try:
                 del self._feeds_prev_values[prev_key]
             except Exception:
                 pass
+
+    def _recalculate_nutrients(self) -> None:
+        """
+        Пересчитывает нутриенты при изменении рациона кормов.
+        Обновляет панель сводного анализа с новыми значениями нутриентов.
+        """
+        if self.nutrient_predictor is None:
+            print("Предсказатель нутриентов не инициализирован")
+            return
+        
+        try:
+            # Получаем таблицу кормов
+            table = getattr(self.feeds, "table", None)
+            if not isinstance(table, QtWidgets.QTableWidget):
+                print("Таблица кормов не найдена")
+                return
+            
+            print("=== НАЧАЛО ПЕРЕСЧЕТА НУТРИЕНТОВ ===")
+            
+            # Предсказываем нутриенты
+            nutrients = self.nutrient_predictor.predict_nutrients_from_table(table)
+            
+            if nutrients is not None:
+                print(f"Получено {len(nutrients)} нутриентов:")
+                for nutrient, value in nutrients.items():
+                    print(f"  {nutrient}: {value:.4f}")
+                
+                # Обновляем панель сводного анализа
+                self._update_summary_with_nutrients(nutrients)
+                print("Нутриенты пересчитаны и обновлены в интерфейсе")
+            else:
+                print("Не удалось пересчитать нутриенты")
+                
+        except Exception as e:
+            print(f"Ошибка при пересчете нутриентов: {e}")
+            import traceback
+            traceback.print_exc()
+        finally:
+            print("=== КОНЕЦ ПЕРЕСЧЕТА НУТРИЕНТОВ ===\n")
+
+    def _update_summary_with_nutrients(self, nutrients: dict) -> None:
+        """
+        Обновляет панель сводного анализа с новыми значениями нутриентов.
+        
+        :param nutrients: Словарь с нутриентами
+        """
+        try:
+            if not hasattr(self.summary, 'table_summary'):
+                print("Таблица сводного анализа не найдена")
+                return
+            
+            table = self.summary.table_summary
+            
+            print(f"Обновляем таблицу сводного анализа с {len(nutrients)} нутриентами")
+            
+            # Если таблица пустая, создаем базовую структуру
+            if table.rowCount() == 0:
+                self._populate_summary_table_structure(table, nutrients)
+                return
+            
+            # Обновляем существующие значения
+            self._update_nutrients_in_table(table, nutrients)
+                        
+        except Exception as e:
+            print(f"Ошибка при обновлении панели сводного анализа: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    def _nutrients_match(self, table_name: str, predicted_name: str) -> bool:
+        """
+        Проверяет, соответствуют ли названия нутриентов.
+        
+        :param table_name: Название из таблицы
+        :param predicted_name: Название из предсказания
+        :return: True если названия соответствуют
+        """
+        # Нормализуем названия для сравнения
+        table_norm = table_name.lower().strip()
+        predicted_norm = predicted_name.lower().strip()
+        
+        # Точное совпадение
+        if table_norm == predicted_norm:
+            return True
+        
+        # Частичное совпадение
+        if table_norm in predicted_norm or predicted_norm in table_norm:
+            return True
+        
+        # Специальные случаи для известных нутриентов
+        mapping = {
+            'сп': ['сп', 'сырой протеин', 'белок'],
+            'ндф': ['andfom', 'ndf', 'нейтрально-детергентная клетчатка'],
+            'крахмал': ['крахмал', 'starch'],
+            'жир': ['сж', 'сырой жир', 'жир'],
+            'зола': ['зола', 'ash'],
+            'кальций': ['ca', 'кальций'],
+            'фосфор': ['p', 'фосфор'],
+            'калий': ['k', 'калий'],
+            'магний': ['mg', 'магний'],
+            'натрий': ['na', 'натрий'],
+            'сера': ['s', 'сера'],
+            'хлор': ['cl', 'хлор']
+        }
+        
+        for key, variants in mapping.items():
+            if any(variant in table_norm for variant in variants) and any(variant in predicted_norm for variant in variants):
+                return True
+        
+        return False
+    
+    def _populate_summary_table_structure(self, table, nutrients: dict) -> None:
+        """
+        Заполняет таблицу сводного анализа базовой структурой с нутриентами.
+        
+        :param table: Таблица сводного анализа
+        :param nutrients: Словарь с нутриентами
+        """
+        try:
+            # Создаем строки для основных нутриентов
+            basic_nutrients = [
+                ('СП', '%', '16.86', '0.0000', 'г'),
+                ('НРП', '% СП', '35.96', '—', '—'),
+                ('Сол. КП', '%', '7.31', '0.0000', 'г'),
+                ('aNDFom', '%', '26.56', '0.0000', 'г'),
+                ('Крахмал', '%', '25.0', '0.0000', 'г'),
+                ('СЖ', '%', '4.0', '0.0000', 'г'),
+                ('Зола', '%', '8.0', '0.0000', 'г'),
+                ('Ca', '%', '0.8', '0.0000', 'г'),
+                ('P', '%', '0.4', '0.0000', 'г'),
+                ('K', '%', '1.2', '0.0000', 'г'),
+                ('Mg', '%', '0.3', '0.0000', 'г'),
+                ('Na', '%', '0.2', '0.0000', 'г'),
+                ('S', '%', '0.2', '0.0000', 'г'),
+                ('Cl', '%', '0.3', '0.0000', 'г')
+            ]
+            
+            table.setRowCount(len(basic_nutrients))
+            
+            for row, (nutrient, unit1, sv, content, unit2) in enumerate(basic_nutrients):
+                # Заполняем все колонки
+                table.setItem(row, 0, QtWidgets.QTableWidgetItem(nutrient))
+                table.setItem(row, 1, QtWidgets.QTableWidgetItem(unit1))
+                table.setItem(row, 2, QtWidgets.QTableWidgetItem(sv))
+                table.setItem(row, 3, QtWidgets.QTableWidgetItem(content))
+                table.setItem(row, 4, QtWidgets.QTableWidgetItem(unit2))
+            
+            # Теперь обновляем значения из предсказанных нутриентов
+            self._update_nutrients_in_table(table, nutrients)
+            
+        except Exception as e:
+            print(f"Ошибка при создании структуры таблицы сводного анализа: {e}")
+    
+    def _update_nutrients_in_table(self, table, nutrients: dict) -> None:
+        """
+        Обновляет значения нутриентов в таблице с визуальным выделением изменений.
+        
+        :param table: Таблица сводного анализа
+        :param nutrients: Словарь с нутриентами
+        """
+        try:
+            updated_count = 0
+            for row in range(table.rowCount()):
+                item = table.item(row, 0)  # Первая колонка с названием нутриента
+                if item is None:
+                    continue
+                
+                nutrient_name = item.text().strip()
+                
+                # Ищем соответствующий нутриент в предсказанных значениях
+                for predicted_name, predicted_value in nutrients.items():
+                    if self._nutrients_match(nutrient_name, predicted_name):
+                        # Обновляем значение в колонке "Содержание" (индекс 3)
+                        value_item = table.item(row, 3)
+                        if value_item is None:
+                            value_item = QtWidgets.QTableWidgetItem()
+                            table.setItem(row, 3, value_item)
+                        
+                        # Проверяем, изменилось ли значение
+                        old_value = value_item.text()
+                        new_value = f"{predicted_value:.4f}"
+                        
+                        if old_value != new_value:
+                            # Выделяем измененную ячейку
+                            self._highlight_cell_change(table, row, 3)
+                        
+                        value_item.setText(new_value)
+                        updated_count += 1
+                        print(f"Обновлен нутриент: {nutrient_name} = {predicted_value:.4f}")
+                        break
+            
+            print(f"Обновлено {updated_count} нутриентов в таблице сводного анализа")
+                        
+        except Exception as e:
+            print(f"Ошибка при обновлении нутриентов в таблице: {e}")
+    
+    def _highlight_cell_change(self, table, row: int, col: int) -> None:
+        """
+        Кратковременно выделяет измененную ячейку.
+        
+        :param table: Таблица
+        :param row: Номер строки
+        :param col: Номер колонки
+        """
+        try:
+            item = table.item(row, col)
+            if item is None:
+                return
+            
+            # Сохраняем оригинальный цвет фона
+            original_bg = item.background()
+            
+            # Устанавливаем временный цвет выделения
+            highlight_color = QtGui.QBrush(QtGui.QColor(255, 255, 0, 100))  # Желтый с прозрачностью
+            item.setBackground(highlight_color)
+            
+            # Создаем таймер для восстановления цвета
+            timer = QtCore.QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(lambda: self._restore_cell_color(table, row, col, original_bg))
+            timer.start(2000)  # 2 секунды
+            
+            # Сохраняем таймер, чтобы он не был удален сборщиком мусора
+            if not hasattr(self, '_highlight_timers'):
+                self._highlight_timers = []
+            self._highlight_timers.append(timer)
+            
+        except Exception as e:
+            print(f"Ошибка при выделении ячейки: {e}")
+    
+    def _restore_cell_color(self, table, row: int, col: int, original_bg) -> None:
+        """
+        Восстанавливает оригинальный цвет ячейки.
+        
+        :param table: Таблица
+        :param row: Номер строки
+        :param col: Номер колонки
+        :param original_bg: Оригинальный цвет фона
+        """
+        try:
+            item = table.item(row, col)
+            if item is not None:
+                item.setBackground(original_bg)
+        except Exception as e:
+            print(f"Ошибка при восстановлении цвета ячейки: {e}")
+
+    def _on_calculate_nutrients_clicked(self) -> None:
+        """
+        Обработчик нажатия кнопки 'Рассчитать' в панели расчетных показателей.
+        Запускает предсказатель нутриентов и обновляет интерфейс.
+        """
+        if self.nutrient_predictor is None:
+            QtWidgets.QMessageBox.warning(
+                self, 
+                "Предупреждение", 
+                "Предсказатель нутриентов не инициализирован.\nПроверьте наличие файлов моделей."
+            )
+            return
+        
+        try:
+            # Временно отключаем кнопку для предотвращения повторных нажатий
+            self.summary.calculate_nutrients_btn.setEnabled(False)
+            self.summary.calculate_nutrients_btn.setText("Расчет...")
+            
+            # Пересчитываем нутриенты
+            self._recalculate_nutrients()
+            
+            # Показываем сообщение об успехе
+            QtWidgets.QMessageBox.information(
+                self,
+                "Расчет завершен",
+                "Нутриенты успешно пересчитаны и обновлены в таблице."
+            )
+            
+        except Exception as e:
+            QtWidgets.QMessageBox.critical(
+                self,
+                "Ошибка расчета",
+                f"Произошла ошибка при расчете нутриентов:\n{e}"
+            )
+        finally:
+            # Деактивируем кнопку после выполнения расчета
+            self.summary.calculate_nutrients_btn.setEnabled(False)
+            self.summary.calculate_nutrients_btn.setText("Рассчитать")
 
     def _on_calculate_clicked(self) -> None:
         # Пересчет и восстановление цветов
@@ -306,6 +639,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.calculate_parameters()
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
+        # Деактивируем кнопку после выполнения расчета
+        self.calculate_btn.setEnabled(False)
 
     def _predict_and_update_metrics(self) -> None:
         """Запуск ML-предсказаний и обновление таблицы ЖК."""
@@ -415,6 +750,13 @@ class MainWindow(QtWidgets.QMainWindow):
                             self._set_metrics_grayed(True)
                             self.consensus_dirty = True
                             
+                            # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
+                            # Активируем кнопку "Рассчитать" только для ручного пересчета
+                            if self.nutrient_predictor is not None:
+                                self.summary.calculate_nutrients_btn.setEnabled(True)
+                            
+                            print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
+                            
                             # Excel файл создан, но не показываем диалог
                             return
                             
@@ -442,6 +784,13 @@ class MainWindow(QtWidgets.QMainWindow):
                                 self.feeds.load_dynamic(headers=headers, rows=rows or [], source_name=base_name)
                                 self._set_metrics_grayed(True)
                                 self.consensus_dirty = True
+                                
+                                # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
+                                # Активируем кнопку "Рассчитать" только для ручного пересчета
+                                if self.nutrient_predictor is not None:
+                                    self.summary.calculate_nutrients_btn.setEnabled(True)
+                                
+                                print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                                 return
                         elif hasattr(parserFunc, 'parse_feeds_rows') and not rows:
                             rows = parserFunc.parse_feeds_rows(file_path)  # type: ignore[attr-defined]
@@ -472,6 +821,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # помечаем результат как «требует пересчёта» и «серим» ЖК
                 self._set_metrics_grayed(True)
                 self.consensus_dirty = True
+                
+                # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
+                # Активируем кнопку "Рассчитать" только для ручного пересчета
+                if self.nutrient_predictor is not None:
+                    self.summary.calculate_nutrients_btn.setEnabled(True)
+                
+                print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                 
                 # Excel файл создан, но не показываем диалог
 
@@ -515,7 +871,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Обновляем подпись файла
                 if hasattr(self.feeds, 'file_label'):
                     # Получаем имя файла без пути
-                    file_name = os.path.basename(path)
+                    file_name = os.path.basename(file_path)
                     self.feeds.file_label.setText(file_name)
                     
         except Exception as e:
