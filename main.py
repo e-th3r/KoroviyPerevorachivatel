@@ -356,7 +356,9 @@ class MainWindow(QtWidgets.QMainWindow):
             
             # Пытаемся использовать данные из сгенерированного отчета
             nutrients = self._load_nutrients_from_excel_report()
-            
+
+            print(nutrients)
+            self.table.setItem(adder_row, c, item)
             if nutrients is None:
                 # Если отчет не найден, используем предсказатель из GUI
                 print("Отчет не найден, используем предсказатель из GUI")

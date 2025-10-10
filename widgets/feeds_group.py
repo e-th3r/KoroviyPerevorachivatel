@@ -110,7 +110,7 @@ class FeedsGroup(QtWidgets.QGroupBox):
         for c in range(last_action_col):
             item = QtWidgets.QTableWidgetItem("")
         item.setFlags(QtCore.Qt.ItemIsEnabled)
-            self.table.setItem(adder_row, c, item)
+        self.table.setItem(adder_row, c, item)
 
     def _normalize_action_buttons(self):
         
