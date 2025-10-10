@@ -1,8 +1,3 @@
-"""
-Main application file for Предикт молока.
-This is the entry point of the application.
-"""
-
 from __future__ import annotations
 from PySide6 import QtWidgets, QtCore, QtGui
 import sys
@@ -11,10 +6,10 @@ import parserFunc
 import correlations
 
 from params import *
-import numpy as np  # for feature vector
-import pandas as pd  # for ml input
+import numpy as np  
+import pandas as pd  
 try:
-    import ml3  # model inference
+    import ml3  
 except Exception:
     ml3 = None
 import os
@@ -40,13 +35,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle("CowFlipper")
         self.resize(1280, 800)
         
-        # Create menu bar
+        
         self._create_menu_bar()
         
-        # Initialize theme
+        
         self.current_theme = "System"
         
-        # Initialize nutrient predictor
+        
         self.nutrient_predictor = None
         if create_nutrient_predictor is not None:
             try:
@@ -61,7 +56,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         main_layout = QtWidgets.QVBoxLayout(central)
 
-        # Top bar is now empty, all controls moved to menu
+        
         top_bar = QtWidgets.QHBoxLayout()
         top_bar.addStretch(1)
         main_layout.addLayout(top_bar)
@@ -70,11 +65,11 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setOrientation(QtCore.Qt.Orientation.Horizontal)
         main_layout.addWidget(splitter)
 
-        # Left side
+        
         left_panel = QtWidgets.QWidget()
         left_layout = QtWidgets.QVBoxLayout(left_panel)
         self.feeds = FeedsGroup()
-        # Make feeds group expand
+        
         self.feeds.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         left_layout.addWidget(self.feeds)
         # Подписываемся на изменения кормов
@@ -83,7 +78,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._suppress_feed_change = False
         self._feeds_prev_values: dict[tuple[int, int], str] = {}
         self._connect_feeds_signals()
-        # Summary block under feeds
+        
         self.summary = SummaryPanel()
         self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         left_layout.addWidget(self.summary)
@@ -94,11 +89,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # Активируем кнопку если предсказатель нутриентов доступен
         if self.nutrient_predictor is not None:
             self.summary.calculate_nutrients_btn.setEnabled(True)
-        # Stretch factors so both reach the bottom area elegantly
+        
         left_layout.setStretch(0, 5)
         left_layout.setStretch(1, 3)
 
-        # Right side as tabs
+        
         right_panel = QtWidgets.QWidget()
         right_layout = QtWidgets.QVBoxLayout(right_panel)
         header_label = QtWidgets.QLabel("Прогнозные значения ЖК")
@@ -123,7 +118,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.right_tabs = QtWidgets.QTabWidget()
         right_layout.addWidget(self.right_tabs, 1)
 
-        # Tab 1: ЖК таблица + детализация
+        
         tab_table = QtWidgets.QWidget()
         tab_table_layout = QtWidgets.QVBoxLayout(tab_table)
 
@@ -178,7 +173,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         tab_table_layout.addWidget(self.metrics_table)
 
-        # Убрали встроенный блок детализации — детали открываются отдельным диалогом по кнопке i
+        
 
         self.right_tabs.addTab(tab_table, "ЖК")
 
@@ -190,7 +185,7 @@ class MainWindow(QtWidgets.QMainWindow):
         splitter.setStretchFactor(1, 1)
 
 
-        # Technical output table hidden (demo)
+        
         self.output_table = QtWidgets.QTableWidget()
         self.output_table.setVisible(False)
         main_layout.addWidget(self.output_table)
@@ -499,20 +494,37 @@ class MainWindow(QtWidgets.QMainWindow):
         if table_norm in predicted_norm or predicted_norm in table_norm:
             return True
         
-        # Специальные случаи для известных нутриентов
+        # Специальные случаи и алиасы для всех 27 полей ml3
         mapping = {
-            'сп': ['сп', 'сырой протеин', 'белок'],
-            'ндф': ['andfom', 'ndf', 'нейтрально-детергентная клетчатка'],
+            'сп': ['сп', 'сырой протеин', 'белок', 'crude protein'],
+            'нрп': ['нрп', 'пнр', 'протеин нерасщепляемый', 'undegradable protein', 'pnr'],
+            'сол. кп': ['сол. кп', 'растворимый протеин', 'soluble protein'],
+            'andfom': ['andfom', 'ндф', 'нейтрально-детергентная клетчатка', 'ndf', 'нейтрально детергентная клетчатка'],
+            'andfom фуража': ['andfom фуража', 'ндф фуража', 'forage ndf', 'фураж ndf', 'andfom forage'],
+            'pendf': ['pendf', 'pe ndf', 'физически эффективная ndf', 'физически эффективная клетчатка'],
+            'кдк': ['кдк', 'acid detergent fiber', 'adf', 'кислотно-детергентная клетчатка'],
+            'концентрат': ['концентрат', 'concentrate'],
             'крахмал': ['крахмал', 'starch'],
-            'жир': ['сж', 'сырой жир', 'жир'],
+            'нву': ['нву', 'неструктурные углеводы', 'nsc', 'non structural carbohydrates'],
+            'нсу': ['нсу', 'нейтрально-растворимые углеводы', 'neutral soluble carbohydrates'],
+            'ожк': ['ожк', 'органические жирные кислоты', 'organic acids'],
+            'оэ': ['оэ', 'обменная энергия', 'net energy', 'energy'],
+            'пнр 3x уровень 1': ['пнр 3x уровень 1', 'пнр 3x', 'pnr 3x level 1'],
+            'растворимая': ['растворимая', 'soluble'],
+            'растворимая клетчатка': ['растворимая клетчатка', 'soluble fiber'],
+            'сж': ['сж', 'сырой жир', 'жир', 'crude fat', 'липиды'],
             'зола': ['зола', 'ash'],
-            'кальций': ['ca', 'кальций'],
-            'фосфор': ['p', 'фосфор'],
-            'калий': ['k', 'калий'],
-            'магний': ['mg', 'магний'],
-            'натрий': ['na', 'натрий'],
-            'сера': ['s', 'сера'],
-            'хлор': ['cl', 'хлор']
+            'cho c undf': ['cho c undf', 'cho undf', 'undf'],
+            'сахар (вру)': ['сахар (вру)', 'сахар', 'вру', 'sugar'],
+            'фураж': ['фураж', 'forage'],
+            # Минералы
+            'ca': ['ca', 'кальций', 'calcium'],
+            'p': ['p', 'фосфор', 'phosphorus'],
+            'k': ['k', 'калий', 'potassium'],
+            'mg': ['mg', 'магний', 'magnesium'],
+            'na': ['na', 'натрий', 'sodium'],
+            's': ['s', 'сера', 'sulfur'],
+            'cl': ['cl', 'хлор', 'chloride'],
         }
         
         for key, variants in mapping.items():
@@ -719,9 +731,7 @@ class MainWindow(QtWidgets.QMainWindow):
             print("✓ ml3.py успешно выполнил предсказания")
         except Exception as e:
             print(f"✗ Ошибка при вызове ml3.py: {e}")
-            print("Переходим к демо-режиму...")
-            # fallback к демо-поведенческому методу
-            self.calculate_parameters()
+            QtWidgets.QMessageBox.critical(self, "Ошибка", f"Не удалось выполнить прогноз ЖК:\n{e}")
         self.consensus_dirty = False
         self._set_metrics_grayed(False)
         # Деактивируем кнопку после выполнения расчета
@@ -828,24 +838,36 @@ class MainWindow(QtWidgets.QMainWindow):
                     
                 nutrient_name = nutrient_item.text().strip()
                 
-                # Четвертая колонка содержит значение нутриента
+                # Четвертая колонка содержит значение нутриента (факт)
                 value_item = table.item(row, 3)
-                if value_item is None:
-                    continue
-                    
-                value_text = value_item.text().strip()
-                
-                # Пропускаем пустые значения и прочерки
-                if not value_text or value_text == "—" or value_text == "-":
-                    continue
-                
-                try:
-                    # Преобразуем значение в число
-                    value = float(str(value_text).replace(',', '.'))
-                    nutrient_values[nutrient_name] = value
-                except ValueError:
-                    # Пропускаем нечисловые значения
-                    continue
+                value_text = value_item.text().strip() if value_item is not None else ""
+
+                # Вторая колонка содержит ориентир/норматив (sv) — используем как fallback
+                sv_item = table.item(row, 2)
+                sv_text = sv_item.text().strip() if sv_item is not None else ""
+
+                # Пробуем считать фактическое значение
+                parsed_value: float | None = None
+                if value_text and value_text not in ("—", "-"):
+                    try:
+                        parsed_value = float(str(value_text).replace(',', '.'))
+                    except ValueError:
+                        parsed_value = None
+
+                # Если факт отсутствует или равен 0, пробуем подставить sv
+                if parsed_value is None or parsed_value == 0.0:
+                    if sv_text and sv_text not in ("—", "-"):
+                        try:
+                            sv_value = float(str(sv_text).replace(',', '.'))
+                            # подставляем только положительные/ненулевые значения
+                            if sv_value != 0.0:
+                                parsed_value = sv_value
+                        except ValueError:
+                            pass
+
+                # Если удалось получить число — сохраняем
+                if parsed_value is not None:
+                    nutrient_values[nutrient_name] = parsed_value
             
             print(f"  ✓ Извлечено {len(nutrient_values)} нутриентов из таблицы")
             
@@ -924,6 +946,17 @@ class MainWindow(QtWidgets.QMainWindow):
             paths = dlg.selectedFiles()
             if paths:
                 file_path = paths[0]
+                # На время загрузки блокируем кнопку "Рассчитать"
+                try:
+                    if hasattr(self.summary, 'calculate_nutrients_btn'):
+                        self.summary.calculate_nutrients_btn.setEnabled(False)
+                except Exception:
+                    pass
+                # Покажем имя файла над таблицей кормов
+                try:
+                    base_name = QtCore.QFileInfo(file_path).fileName()
+                except Exception:
+                    base_name = None
                 rows: list[list[str]] | None = None
                 excel_path = None
                 
@@ -954,13 +987,16 @@ class MainWindow(QtWidgets.QMainWindow):
                             self.consensus_dirty = True
                             
                             # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
-                            # Активируем кнопку "Рассчитать" только для ручного пересчета
+                            # После успешной загрузки блокируем кнопку "Рассчитать"
                             if self.nutrient_predictor is not None:
-                                self.summary.calculate_nutrients_btn.setEnabled(True)
+                                self.summary.calculate_nutrients_btn.setEnabled(False)
                             
                             print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                             
                             # Excel файл создан, но не показываем диалог
+                            # Установим имя файла над таблицей
+                            if hasattr(self, 'feeds') and hasattr(self.feeds, 'file_label') and isinstance(base_name, str):
+                                self.feeds.file_label.setText(base_name)
                             return
                             
                         # Fallback к старой функции с конвертацией в Excel
@@ -989,9 +1025,9 @@ class MainWindow(QtWidgets.QMainWindow):
                                 self.consensus_dirty = True
                                 
                                 # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
-                                # Активируем кнопку "Рассчитать" только для ручного пересчета
+                                # После успешной загрузки блокируем кнопку "Рассчитать"
                                 if self.nutrient_predictor is not None:
-                                    self.summary.calculate_nutrients_btn.setEnabled(True)
+                                    self.summary.calculate_nutrients_btn.setEnabled(False)
                                 
                                 print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                                 return
@@ -1016,19 +1052,28 @@ class MainWindow(QtWidgets.QMainWindow):
                 
                 if not rows:
                     QtWidgets.QMessageBox.information(self, "Парсер", "Не удалось распарсить файл или модуль parserFunc не найден.")
+                    # Разблокируем кнопку, так как загрузка завершена без данных
+                    try:
+                        if hasattr(self.summary, 'calculate_nutrients_btn'):
+                            self.summary.calculate_nutrients_btn.setEnabled(True)
+                    except Exception:
+                        pass
                     return
                 
                 # Полностью заменить таблицу кормов (без динамических заголовков)
                 if hasattr(self.feeds, "load_from_rows"):
                     self.feeds.load_from_rows(rows)
+                # Установим имя файла над таблицей (если известно)
+                if hasattr(self, 'feeds') and hasattr(self.feeds, 'file_label') and isinstance(base_name, str):
+                    self.feeds.file_label.setText(base_name)
                 # помечаем результат как «требует пересчёта» и «серим» ЖК
                 self._set_metrics_grayed(True)
                 self.consensus_dirty = True
                 
                 # При загрузке файла НЕ используем предсказатель - данные уже есть в файле
-                # Активируем кнопку "Рассчитать" только для ручного пересчета
+                # После успешной загрузки блокируем кнопку "Рассчитать"
                 if self.nutrient_predictor is not None:
-                    self.summary.calculate_nutrients_btn.setEnabled(True)
+                    self.summary.calculate_nutrients_btn.setEnabled(False)
                 
                 print("Файл загружен успешно. Данные взяты из файла, предсказатель не используется.")
                 
@@ -1137,10 +1182,9 @@ class MainWindow(QtWidgets.QMainWindow):
             print(f"Ошибка при загрузке CNCPS с оригинальной структурой: {e}")
 
     def _create_menu_bar(self):
-        """Create the menu bar with File and View menus"""
         menubar = self.menuBar()
         
-        # Make menu bar larger
+        
         menubar.setStyleSheet("""
             QMenuBar {
                 background-color: #f0f0f0;
@@ -1177,10 +1221,10 @@ class MainWindow(QtWidgets.QMainWindow):
             }
         """)
         
-        # File menu
+        
         file_menu = menubar.addMenu("File")
         
-        # Load ration action
+        
         load_action = QtGui.QAction("Загрузить рацион", self)
         load_action.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_DialogOpenButton))
         load_action.setShortcut("Ctrl+O")
@@ -1189,19 +1233,19 @@ class MainWindow(QtWidgets.QMainWindow):
         
         file_menu.addSeparator()
         
-        # Exit action
+        
         exit_action = QtGui.QAction("Выход", self)
         exit_action.setShortcut("Ctrl+Q")
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
         
-        # View menu
+        
         view_menu = menubar.addMenu("View")
         
-        # Theme submenu
+        
         theme_menu = view_menu.addMenu("Theme")
         
-        # Theme actions
+        
         self.theme_group = QtGui.QActionGroup(self)
         
         system_action = QtGui.QAction("System", self)
@@ -1230,13 +1274,12 @@ class MainWindow(QtWidgets.QMainWindow):
         theme_menu.addAction(blue_action)
 
     def _apply_theme(self, theme_name):
-        """Apply the selected theme to the application"""
         self.current_theme = theme_name
         ThemeManager.apply_theme(self, theme_name)
 
     def calculate_parameters(self):
         numbers = [random.random() * 100 for _ in range(17)]
-        # Update placeholders for new sections
+        
         self.summary.populate_demo()
 
     def _colored_dot(self, color_name: str) -> QtWidgets.QLabel:
@@ -1249,10 +1292,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _status_to_color(self, status: str) -> str:
         if status == "positive":
-            return "#2e7d32"  # green
+            return "#2e7d32"
         if status == "negative":
-            return "#c62828"  # red
-        return "#f9a825"      # amber
+            return "#c62828"
+        return "#f9a825"
 
     def _make_value_cell(self, value: float | int | str, status: str = "neutral") -> QtWidgets.QWidget:
         w = QtWidgets.QWidget()
@@ -1502,9 +1545,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 painter.drawLine(int(x_low), int(rect.top()), int(x_low), int(rect.bottom()))
                 painter.drawLine(int(x_high), int(rect.top()), int(x_high), int(rect.bottom()))
 
-                # Текст ПЗ у правого края бара
+                # Текст ПЗ у правого края бара — крупнее и с большей точностью
                 painter.setPen(QtGui.QColor("#222"))
-                painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.2f}")
+                font = painter.font()
+                font.setPointSizeF(font.pointSizeF() + 2.0)
+                font.setBold(True)
+                painter.setFont(font)
+                painter.drawText(rect.adjusted(4, 0, -4, 0), int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter), f"{self.predicted:.4f}")
 
                 painter.end()
 
@@ -1519,7 +1566,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rows = []
         table = self.feeds.table
         total_rows = table.rowCount()
-        data_rows = max(0, total_rows - 1)  # exclude adder row
+        data_rows = max(0, total_rows - 1)
         for r in range(data_rows):
             row_values = []
             for c in range(7):
