@@ -10,8 +10,9 @@ class SummaryPanel(QtWidgets.QGroupBox):
         super().__init__("Расчётные показатели", parent)
         root_layout = QtWidgets.QVBoxLayout(self)
         self.setStyleSheet("")
-        # Make the block a bit bigger by default
+        # Make the block a bit bigger by default and allow resizing
         self.setMinimumHeight(360)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
 
         # Кнопка "Рассчитать" и опциональные секции
         controls_row = QtWidgets.QHBoxLayout()
@@ -79,6 +80,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
         ])
         self.table_summary.horizontalHeader().setStretchLastSection(True)
         self.table_summary.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        # Запрещаем редактирование таблицы
+        self.table_summary.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         gb1_layout.addWidget(self.table_summary)
         content_layout.addWidget(self.gb_summary)
 
@@ -94,6 +97,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
         ])
         self.table_cncps.horizontalHeader().setStretchLastSection(True)
         self.table_cncps.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        # Запрещаем редактирование таблицы
+        self.table_cncps.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         gb2_layout.addWidget(self.table_cncps)
         content_layout.addWidget(self.gb_cncps)
         self.gb_cncps.setVisible(False)
@@ -110,6 +115,8 @@ class SummaryPanel(QtWidgets.QGroupBox):
         ])
         self.table_econ.horizontalHeader().setStretchLastSection(True)
         self.table_econ.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        # Запрещаем редактирование таблицы
+        self.table_econ.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         gb3_layout.addWidget(self.table_econ)
         content_layout.addWidget(self.gb_econ)
         self.gb_econ.setVisible(False)

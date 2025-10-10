@@ -37,7 +37,7 @@ from widgets import SummaryPanel, FeedsGroup
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Предикт молока")
+        self.setWindowTitle("CowFlipper")
         self.resize(1280, 800)
         
         # Create menu bar
@@ -85,7 +85,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._connect_feeds_signals()
         # Summary block under feeds
         self.summary = SummaryPanel()
-        self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
+        self.summary.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         left_layout.addWidget(self.summary)
         
         # Подключаем кнопку "Рассчитать" к предсказателю нутриентов
@@ -173,10 +173,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     max_value=dynamic_max,
                 ),
             )
-            btn = QtWidgets.QToolButton()
-            btn.setIcon(info_icon)
-            btn.setToolTip("Детализация по кислоте")
-            btn.clicked.connect(lambda _=None, row=r: self._show_acid_details(row))
+            btn = self._create_enhanced_info_button(rus_name, code, target_low, target_high, predicted, r)
             self.metrics_table.setCellWidget(r, 2, btn)
 
         tab_table_layout.addWidget(self.metrics_table)
@@ -703,6 +700,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     max_value=dynamic_max,
                 ),
             )
+            # Обновляем кнопку информации с новым статусом
+            btn = self._create_enhanced_info_button(rus_name, code, target_low, target_high, pred_val, r)
+            self.metrics_table.setCellWidget(r, 2, btn)
         
         # Ошибки предсказания не показываем пользователю
         print(f"  Итог: {successful_predictions} успешных предсказаний, {len(errors)} ошибок")
@@ -1266,6 +1266,89 @@ class MainWindow(QtWidgets.QMainWindow):
         h.addWidget(cp_label)
         return container
 
+    def _create_enhanced_info_button(self, rus_name: str, code: str, target_low: float, target_high: float, predicted: float, row: int) -> QtWidgets.QToolButton:
+        """Создает улучшенную кнопку информации с эффектным выделением для кислот вне диапазона"""
+        btn = QtWidgets.QToolButton()
+        
+        # Определяем статус кислоты
+        is_in_range = target_low <= predicted <= target_high
+        
+        if is_in_range:
+            # Кислота в диапазоне - обычная кнопка
+            btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MessageBoxInformation))
+            btn.setStyleSheet("""
+                QToolButton {
+                    border: 1px solid #ddd;
+                    border-radius: 4px;
+                    background-color: #f8f9fa;
+                    padding: 4px;
+                }
+                QToolButton:hover {
+                    background-color: #e9ecef;
+                    border-color: #adb5bd;
+                }
+                QToolButton:pressed {
+                    background-color: #dee2e6;
+                }
+            """)
+            btn.setToolTip("Детализация по кислоте")
+        else:
+            # Кислота вне диапазона - эффектное выделение
+            status_color = "#f9a825" if predicted < target_low else "#c62828"
+            btn.setIcon(self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MessageBoxWarning))
+            btn.setStyleSheet(f"""
+                QToolButton {{
+                    border: 2px solid {status_color};
+                    border-radius: 6px;
+                    background-color: #fff;
+                    padding: 4px;
+                    font-weight: bold;
+                }}
+                QToolButton:hover {{
+                    background-color: {status_color};
+                    color: white;
+                    border-color: {status_color};
+                }}
+                QToolButton:pressed {{
+                    background-color: {status_color};
+                    color: white;
+                }}
+            """)
+            
+            status_text = "НИЖЕ" if predicted < target_low else "ВЫШЕ"
+            btn.setToolTip(f"Детализация по кислоте - {status_text} диапазона!")
+            
+            # Добавляем анимацию пульсации
+            self._add_pulse_animation(btn, status_color)
+        
+        btn.clicked.connect(lambda _=None, row=row: self._show_acid_details(row))
+        return btn
+
+    def _add_pulse_animation(self, button: QtWidgets.QToolButton, color: str) -> None:
+        """Добавляет анимацию пульсации к кнопке"""
+        # Создаем анимацию прозрачности
+        self.animation = QtCore.QPropertyAnimation(button, b"opacity")
+        self.animation.setDuration(1000)  # 1 секунда
+        self.animation.setStartValue(1.0)
+        self.animation.setEndValue(0.3)
+        self.animation.setEasingCurve(QtCore.QEasingCurve.Type.InOutQuad)
+        
+        # Создаем группу анимаций для циклического воспроизведения
+        self.animation_group = QtCore.QSequentialAnimationGroup()
+        self.animation_group.addAnimation(self.animation)
+        
+        # Обратная анимация
+        reverse_animation = QtCore.QPropertyAnimation(button, b"opacity")
+        reverse_animation.setDuration(1000)
+        reverse_animation.setStartValue(0.3)
+        reverse_animation.setEndValue(1.0)
+        reverse_animation.setEasingCurve(QtCore.QEasingCurve.Type.InOutQuad)
+        self.animation_group.addAnimation(reverse_animation)
+        
+        # Зацикливаем анимацию
+        self.animation_group.setLoopCount(-1)  # Бесконечный цикл
+        self.animation_group.start()
+
     def _show_acid_details(self, row: int):
         if not hasattr(self, "acids_rows"):
             return
@@ -1410,53 +1493,107 @@ class AcidDetailDialog(QtWidgets.QDialog):
         status_row.addStretch(1)
         v.addLayout(status_row)
 
-        info_title = QtWidgets.QLabel("Информация")
-        info_title.setStyleSheet("font-weight:700; margin-top:6px;")
-        v.addWidget(info_title)
+        # Горизонтальная область: Информация и Пожелания на одном уровне
+        info_wishes_layout = QtWidgets.QHBoxLayout()
+        info_wishes_layout.setSpacing(15)
+
+        # Левая часть - Информация
+        info_group = QtWidgets.QGroupBox("Информация")
+        info_group.setStyleSheet("""
+            QGroupBox {
+                font-weight: bold;
+                border: 2px solid #2196f3;
+                border-radius: 8px;
+                margin-top: 10px;
+                padding-top: 10px;
+                background-color: #f3f9ff;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 5px 0 5px;
+                color: #1976d2;
+            }
+        """)
+        info_layout = QtWidgets.QVBoxLayout(info_group)
         info = QtWidgets.QLabel(self._get_acid_info_text(code, rus_name))
         info.setWordWrap(True)
-        v.addWidget(info)
+        info.setStyleSheet("padding: 5px;")
+        info_layout.addWidget(info)
+        info_wishes_layout.addWidget(info_group, 1)
+
+        # Правая часть - Пожелания
+        rec_group = QtWidgets.QGroupBox("Пожелания")
+        rec_group.setStyleSheet("""
+            QGroupBox {
+                font-weight: bold;
+                border: 3px solid #4caf50;
+                border-radius: 12px;
+                margin-top: 10px;
+                padding-top: 15px;
+                background-color: #f1f8e9;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 15px;
+                padding: 0 8px 0 8px;
+                color: #2e7d32;
+                font-size: 14px;
+            }
+        """)
+        rec_layout = QtWidgets.QVBoxLayout(rec_group)
+        self.rec_list = QtWidgets.QListWidget()
+        self.rec_list.setStyleSheet("""
+            QListWidget {
+                border: 1px solid #4caf50;
+                border-radius: 8px;
+                background-color: white;
+                padding: 8px;
+            }
+            QListWidget::item {
+                padding: 4px;
+                border-bottom: 1px solid #e8f5e8;
+                margin: 2px 0;
+            }
+            QListWidget::item:selected {
+                background-color: #e8f5e8;
+            }
+        """)
+        for tip in self._get_recommendations(code, predicted, target_low, target_high):
+            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• {tip}"))
+        self.rec_list.setMaximumHeight(120)
+        rec_layout.addWidget(self.rec_list)
+        info_wishes_layout.addWidget(rec_group, 1)
+
+        v.addLayout(info_wishes_layout)
 
         # Мини-бар в диалоге
         mini = self._make_range_bar_preview(predicted, target_low, target_high)
         v.addWidget(mini)
 
-        # Рекомендации и корреляции (три колонки)
+        # Рекомендации и корреляции (две колонки вместо трех)
         sections = QtWidgets.QHBoxLayout()
         sections.setSpacing(10)
 
-        # 1) Текстовые рекомендации
-        rec_group = QtWidgets.QGroupBox("Пожелания")
-        rec_layout = QtWidgets.QVBoxLayout(rec_group)
-        self.rec_list = QtWidgets.QListWidget()
-        self.rec_list.setStyleSheet("QListWidget{border:1px solid #ddd; border-radius:6px;}")
-        for tip in self._get_recommendations(code, predicted, target_low, target_high):
-            self.rec_list.addItem(QtWidgets.QListWidgetItem(f"• {tip}"))
-        self.rec_list.setMaximumHeight(140)
-        rec_layout.addWidget(self.rec_list)
-        sections.addWidget(rec_group, 1)
-
-        # 2) Корреляции #1 (плейсхолдер)
+        # 1) Корреляции нутриентов
         corr1_group = QtWidgets.QGroupBox("Нутриенты, наиболее влияющие на показатель")
         corr1_layout = QtWidgets.QVBoxLayout(corr1_group)
         self.corr1_table = QtWidgets.QTableWidget(0, 2)
         self.corr1_table.setHorizontalHeaderLabels(["Показатель", "R"])
         self.corr1_table.horizontalHeader().setStretchLastSection(True)
         self.corr1_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        self.corr1_table.setMinimumHeight(140)
+        self.corr1_table.setMinimumHeight(180)
         corr1_layout.addWidget(self.corr1_table)
         sections.addWidget(corr1_group, 1)
 
-
-
-        # 3) Корреляции #2 (плейсхолдер)
+        # 2) Корреляции кормов
         corr2_group = QtWidgets.QGroupBox("Рекомендуемые корма")
         corr2_layout = QtWidgets.QVBoxLayout(corr2_group)
         self.corr2_table = QtWidgets.QTableWidget(0, 2)
         self.corr2_table.setHorizontalHeaderLabels(["Показатель", "R"])
         self.corr2_table.horizontalHeader().setStretchLastSection(True)
         self.corr2_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        self.corr2_table.setMinimumHeight(140)
+        self.corr2_table.setMinimumHeight(180)
         corr2_layout.addWidget(self.corr2_table)
         sections.addWidget(corr2_group, 1)
 
