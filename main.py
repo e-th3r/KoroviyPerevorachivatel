@@ -357,16 +357,15 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         
         try:
-            # Получаем таблицу кормов
-            table = getattr(self.feeds, "table", None)
-            if not isinstance(table, QtWidgets.QTableWidget):
-                print("Таблица кормов не найдена")
-                return
-            
             print("=== НАЧАЛО ПЕРЕСЧЕТА НУТРИЕНТОВ ===")
             
-            # Предсказываем нутриенты
-            nutrients = self.nutrient_predictor.predict_nutrients_from_table(table)
+            # Пытаемся использовать данные из сгенерированного отчета
+            nutrients = self._load_nutrients_from_excel_report()
+            
+            if nutrients is None:
+                # Если отчет не найден, используем предсказатель из GUI
+                print("Отчет не найден, используем предсказатель из GUI")
+                nutrients = self._load_nutrients_from_gui()
             
             if nutrients is not None:
                 print(f"Получено {len(nutrients)} нутриентов:")
@@ -385,6 +384,72 @@ class MainWindow(QtWidgets.QMainWindow):
             traceback.print_exc()
         finally:
             print("=== КОНЕЦ ПЕРЕСЧЕТА НУТРИЕНТОВ ===\n")
+
+    def _load_nutrients_from_excel_report(self) -> Optional[Dict[str, float]]:
+        """
+        Загружает нутриенты из сгенерированного Excel отчета.
+        
+        Returns:
+            Optional[Dict[str, float]]: Словарь с нутриентами или None при ошибке
+        """
+        try:
+            # Ищем последний созданный отчет в временной директории
+            import tempfile
+            import os
+            import glob
+            
+            temp_dir = tempfile.gettempdir()
+            report_pattern = os.path.join(temp_dir, "*полный_отчет_рациона.xlsx")
+            report_files = glob.glob(report_pattern)
+            
+            if not report_files:
+                print("Сгенерированные отчеты не найдены")
+                return None
+            
+            # Берем самый свежий отчет
+            latest_report = max(report_files, key=os.path.getctime)
+            print(f"Найден отчет: {latest_report}")
+            
+            # Используем предсказатель для извлечения нутриентов из отчета
+            nutrients = self.nutrient_predictor.predict_nutrients_from_excel_report(latest_report)
+            
+            if nutrients:
+                print(f"✓ Нутриенты успешно загружены из отчета: {len(nutrients)} значений")
+                return nutrients
+            else:
+                print("✗ Не удалось загрузить нутриенты из отчета")
+                return None
+                
+        except Exception as e:
+            print(f"Ошибка при загрузке нутриентов из отчета: {e}")
+            return None
+
+    def _load_nutrients_from_gui(self) -> Optional[Dict[str, float]]:
+        """
+        Загружает нутриенты из GUI таблицы кормов (старый метод).
+        
+        Returns:
+            Optional[Dict[str, float]]: Словарь с нутриентами или None при ошибке
+        """
+        try:
+            # Получаем таблицу кормов
+            table = getattr(self.feeds, "table", None)
+            if not isinstance(table, QtWidgets.QTableWidget):
+                print("Таблица кормов не найдена")
+                return None
+            
+            # Предсказываем нутриенты из GUI
+            nutrients = self.nutrient_predictor.predict_nutrients_from_table(table)
+            if nutrients:
+                print(f"✓ Нутриенты загружены из GUI: {len(nutrients)} значений")
+            else:
+                print("✗ Не удалось загрузить нутриенты из GUI")
+            
+            return nutrients
+            
+        except Exception as e:
+            print(f"Ошибка при загрузке нутриентов из GUI: {e}")
+            return None
 
     def _update_summary_with_nutrients(self, nutrients: dict) -> None:
         """
@@ -464,8 +529,8 @@ class MainWindow(QtWidgets.QMainWindow):
         :param nutrients: Словарь с нутриентами
         """
         try:
-            # Создаем строки для основных нутриентов
-            basic_nutrients = [
+            # Создаем строки для всех 27 нутриентов, требуемых ml3.py
+            ml3_nutrients = [
                 ('СП', '%', '16.86', '0.0000', 'г'),
                 ('НРП', '% СП', '35.96', '—', '—'),
                 ('Сол. КП', '%', '7.31', '0.0000', 'г'),
@@ -479,12 +544,27 @@ class MainWindow(QtWidgets.QMainWindow):
                 ('Mg', '%', '0.3', '0.0000', 'г'),
                 ('Na', '%', '0.2', '0.0000', 'г'),
                 ('S', '%', '0.2', '0.0000', 'г'),
-                ('Cl', '%', '0.3', '0.0000', 'г')
+                ('Cl', '%', '0.3', '0.0000', 'г'),
+                # Дополнительные нутриенты для ml3.py
+                ('CHO C uNDF', '%', '0.0', '0.0000', 'г'),
+                ('aNDFom фуража', '%', '0.0', '0.0000', 'г'),
+                ('peNDF', '%', '0.0', '0.0000', 'г'),
+                ('КДК', '%', '0.0', '0.0000', 'г'),
+                ('Концентрат', '%', '0.0', '0.0000', 'г'),
+                ('НВУ', '%', '0.0', '0.0000', 'г'),
+                ('НСУ', '%', '0.0', '0.0000', 'г'),
+                ('ОЖК', '%', '0.0', '0.0000', 'г'),
+                ('ОЭ', '%', '0.0', '0.0000', 'г'),
+                ('ПНР 3x Уровень 1', '%', '0.0', '0.0000', 'г'),
+                ('Растворимая', '%', '0.0', '0.0000', 'г'),
+                ('Растворимая клетчатка', '%', '0.0', '0.0000', 'г'),
+                ('Сахар (ВРУ)', '%', '0.0', '0.0000', 'г'),
+                ('Фураж', '%', '0.0', '0.0000', 'г')
             ]
             
-            table.setRowCount(len(basic_nutrients))
+            table.setRowCount(len(ml3_nutrients))
             
-            for row, (nutrient, unit1, sv, content, unit2) in enumerate(basic_nutrients):
+            for row, (nutrient, unit1, sv, content, unit2) in enumerate(ml3_nutrients):
                 # Заполняем все колонки
                 table.setItem(row, 0, QtWidgets.QTableWidgetItem(nutrient))
                 table.setItem(row, 1, QtWidgets.QTableWidgetItem(unit1))
